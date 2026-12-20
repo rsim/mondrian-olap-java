@@ -96,7 +96,7 @@ public class CacheFunDef extends FunDefBase {
     // identifies an expression, unless it uses the CurrentOrdinal of a named
     // set. The iteration of a named set sets the current members to its
     // current tuple, which the cache key has, but not its position.
-    private static Object cacheKey(Exp exp, ExpCompiler compiler) {
+    static Object cacheKey(Exp exp, ExpCompiler compiler) {
         if (usesNamedSetCurrentOrdinal(exp)) {
             return exp;
         }
@@ -104,7 +104,7 @@ public class CacheFunDef extends FunDefBase {
             compiler.getEvaluator().getCube(), Util.unparse(exp));
     }
 
-    private static boolean usesNamedSetCurrentOrdinal(Exp exp) {
+    static boolean usesNamedSetCurrentOrdinal(Exp exp) {
         final boolean[] found = {false};
         exp.accept(
             new MdxVisitorImpl() {

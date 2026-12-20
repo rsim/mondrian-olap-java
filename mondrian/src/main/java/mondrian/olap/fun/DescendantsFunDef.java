@@ -15,7 +15,9 @@ import mondrian.calc.Calc;
 import mondrian.calc.ExpCompiler;
 import mondrian.calc.IntegerCalc;
 import mondrian.calc.LevelCalc;
+import mondrian.calc.ListCalc;
 import mondrian.calc.MemberCalc;
+import mondrian.calc.ResultStyle;
 import mondrian.calc.TupleList;
 import mondrian.calc.impl.AbstractListCalc;
 import mondrian.calc.impl.UnaryTupleList;
@@ -24,10 +26,12 @@ import mondrian.mdx.ResolvedFunCall;
 import mondrian.mdx.UnresolvedFunCall;
 import mondrian.olap.Evaluator;
 import mondrian.olap.Exp;
+import mondrian.olap.ExpCacheDescriptor;
 import mondrian.olap.FunDef;
 import mondrian.olap.Hierarchy;
 import mondrian.olap.Level;
 import mondrian.olap.Member;
+import mondrian.olap.MondrianProperties;
 import mondrian.olap.SchemaReader;
 import mondrian.olap.Syntax;
 import mondrian.olap.Util;
@@ -117,6 +121,35 @@ class DescendantsFunDef extends FunDefBase {
       return generateCall.accept( compiler );
     }
 
+    return cacheResults( call, compileMemberDescendants( call, compiler ), compiler );
+  }
+
+  // PATCH: Filter(Descendants([Issue].CurrentHierarchyMember, [Issue].[Issue]), ...) evaluated the descendants for
+  // each cell, although they change only with the member. The descendants are cached within the query, as CacheFunDef
+  // caches the set of Sum. The cached list is shared, so a caller which needs a mutable list gets a copy.
+  private static Calc cacheResults( ResolvedFunCall call, final ListCalc listCalc, ExpCompiler compiler ) {
+    if ( !MondrianProperties.instance().EnableExpCache.get() || CacheFunDef.usesNamedSetCurrentOrdinal( call ) ) {
+      return listCalc;
+    }
+    final Evaluator compilerEvaluator = compiler.getEvaluator();
+    final ExpCacheDescriptor descriptor =
+      new ExpCacheDescriptor( call, listCalc, compilerEvaluator, CacheFunDef.cacheKey( call, compiler ) );
+    // A result which depends on all hierarchies is reused only in the same context.
+    if ( descriptor.getDependentHierarchyOrdinals().length == compilerEvaluator.getMembers().length ) {
+      return listCalc;
+    }
+    final List<ResultStyle> resultStyles = compiler.getAcceptableResultStyles();
+    final boolean mutable = !resultStyles.contains( ResultStyle.LIST ) && !resultStyles.contains( ResultStyle.ITERABLE )
+      && !resultStyles.contains( ResultStyle.ANY );
+    return new AbstractListCalc( call, new Calc[] { listCalc }, mutable ) {
+      public TupleList evaluateList( Evaluator evaluator ) {
+        final TupleList list = (TupleList) evaluator.getCachedResult( descriptor );
+        return mutable ? list.cloneList( -1 ) : list;
+      }
+    };
+  }
+
+  private ListCalc compileMemberDescendants( ResolvedFunCall call, ExpCompiler compiler ) {
     final MemberCalc memberCalc = compiler.compileMember( call.getArg( 0 ) );
     Flag flag = Flag.SELF;
     if ( call.getArgCount() == 1 ) {

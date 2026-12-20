@@ -39,9 +39,24 @@ public class ExpCacheDescriptor {
      * @param evaluator Evaluator
      */
     public ExpCacheDescriptor(Exp exp, Calc calc, Evaluator evaluator) {
+        this(exp, calc, evaluator, exp);
+    }
+
+    /**
+     * Creates a descriptor with a given compiled expression whose results are
+     * identified by a given key.
+     *
+     * @param exp Expression
+     * @param calc Compiled expression
+     * @param evaluator Evaluator
+     * @param cacheKey Key of the results, see {@link #getCacheKey()}
+     */
+    public ExpCacheDescriptor(
+        Exp exp, Calc calc, Evaluator evaluator, Object cacheKey)
+    {
         this.calc = calc;
         this.exp = exp;
-        this.cacheKey = exp;
+        this.cacheKey = cacheKey;
         computeDepends(calc, evaluator);
     }
 
