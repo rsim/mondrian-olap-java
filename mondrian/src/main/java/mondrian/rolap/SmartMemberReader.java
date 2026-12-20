@@ -518,40 +518,58 @@ public class SmartMemberReader implements MemberReader {
      */
     class SiblingIterator {
         private final MemberReader reader;
-        private final SiblingIterator parentIterator;
+        // PATCH: The parent iterator is created when the iteration passes the
+        // first or the last sibling. PrevMember and NextMember usually stay
+        // within the siblings, then the siblings of the ancestors are not read.
+        private final RolapMember parent;
+        private SiblingIterator parentIterator;
         private List<RolapMember> siblings;
         private int position;
 
         SiblingIterator(MemberReader reader, RolapMember member) {
             this.reader = reader;
-            RolapMember parent = member.getParentMember();
+            this.parent = member.getParentMember();
             List<RolapMember> siblingList;
             if (parent == null) {
                 siblingList = reader.getRootMembers();
-                this.parentIterator = null;
             } else {
                 siblingList = new ArrayList<RolapMember>();
                 reader.getMemberChildren(parent, siblingList);
-                this.parentIterator = new SiblingIterator(reader, parent);
             }
             this.siblings = siblingList;
-            this.position = -1;
-            for (int i = 0; i < this.siblings.size(); i++) {
-                if (siblings.get(i).equals(member)) {
-                    this.position = i;
-                    break;
-                }
-            }
+            this.position = indexOfMember(siblings, member);
             if (this.position == -1) {
                 throw Util.newInternal(
                     "member " + member + " not found among its siblings");
             }
         }
 
+        // PATCH: The siblings from the member cache are the same objects as
+        // the member, so the identity check avoids the unique name comparisons
+        // of equals for the members before it.
+        private int indexOfMember(
+            List<RolapMember> siblingList,
+            RolapMember member)
+        {
+            for (int i = 0; i < siblingList.size(); i++) {
+                if (siblingList.get(i) == member) {
+                    return i;
+                }
+            }
+            return siblingList.indexOf(member);
+        }
+
+        private SiblingIterator parentIterator() {
+            if (parentIterator == null && parent != null) {
+                parentIterator = new SiblingIterator(reader, parent);
+            }
+            return parentIterator;
+        }
+
         boolean hasNext() {
             return (this.position < this.siblings.size() - 1)
-                || (parentIterator != null)
-                && parentIterator.hasNext();
+                || (parentIterator() != null)
+                && parentIterator().hasNext();
         }
 
         Object next() {
@@ -560,12 +578,12 @@ public class SmartMemberReader implements MemberReader {
 
         RolapMember nextMember() {
             if (++this.position >= this.siblings.size()) {
-                if (parentIterator == null) {
+                if (parentIterator() == null) {
                     throw Util.newInternal("there is no next member");
                 }
-                RolapMember parent = parentIterator.nextMember();
+                RolapMember nextParent = parentIterator().nextMember();
                 List<RolapMember> siblingList = new ArrayList<RolapMember>();
-                reader.getMemberChildren(parent, siblingList);
+                reader.getMemberChildren(nextParent, siblingList);
                 this.siblings = siblingList;
                 this.position = 0;
             }
@@ -574,8 +592,8 @@ public class SmartMemberReader implements MemberReader {
 
         boolean hasPrevious() {
             return (this.position > 0)
-                || (parentIterator != null)
-                && parentIterator.hasPrevious();
+                || (parentIterator() != null)
+                && parentIterator().hasPrevious();
         }
 
         Object previous() {
@@ -584,12 +602,12 @@ public class SmartMemberReader implements MemberReader {
 
         RolapMember previousMember() {
             if (--this.position < 0) {
-                if (parentIterator == null) {
+                if (parentIterator() == null) {
                     throw Util.newInternal("there is no next member");
                 }
-                RolapMember parent = parentIterator.previousMember();
+                RolapMember previousParent = parentIterator().previousMember();
                 List<RolapMember> siblingList = new ArrayList<RolapMember>();
-                reader.getMemberChildren(parent, siblingList);
+                reader.getMemberChildren(previousParent, siblingList);
                 this.siblings = siblingList;
                 this.position = this.siblings.size() - 1;
             }
