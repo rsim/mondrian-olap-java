@@ -217,14 +217,36 @@ public class RolapCubeLevel extends RolapLevel {
     public RolapStar.Column getBaseStarKeyColumn(RolapCube baseCube) {
         RolapStar.Column column = null;
         if (getCube().isVirtual() && baseCube != null) {
+            // PATCH: Cell requests of a virtual cube call this method for
+            // each context member. Reuse the column of the last base cube
+            // instead of the findBaseCubeLevel map lookup.
+            final BaseCubeKeyColumn lastColumn = lastBaseCubeKeyColumn;
+            if (lastColumn != null && lastColumn.baseCube == baseCube) {
+                return lastColumn.column;
+            }
             RolapCubeLevel lvl = baseCube.findBaseCubeLevel(this);
             if (lvl != null) {
                 column = lvl.getStarKeyColumn();
             }
+            lastBaseCubeKeyColumn = new BaseCubeKeyColumn(baseCube, column);
         } else {
             column = getStarKeyColumn();
         }
         return column;
+    }
+
+    // PATCH: One immutable object, so that a concurrent reader never sees
+    // the column of another base cube.
+    private volatile BaseCubeKeyColumn lastBaseCubeKeyColumn;
+
+    private static final class BaseCubeKeyColumn {
+        private final RolapCube baseCube;
+        private final RolapStar.Column column;
+
+        private BaseCubeKeyColumn(RolapCube baseCube, RolapStar.Column column) {
+            this.baseCube = baseCube;
+            this.column = column;
+        }
     }
 
     /**
