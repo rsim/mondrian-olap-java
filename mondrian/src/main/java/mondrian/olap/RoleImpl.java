@@ -1020,7 +1020,9 @@ public class RoleImpl implements Role {
                     LOGGER.trace(
                         "Access level ALL granted to member "
                         + member.getUniqueName()
-                        + " because it lies between the permitted level bounds and there are no explicit member grants defined in hierarchy "
+                        + " because it lies between the permitted level bounds"
+                        + " and there are no explicit member grants defined in"
+                        + " hierarchy "
                         + member.getHierarchy().getUniqueName());
                 }
                 return Access.ALL;
