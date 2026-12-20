@@ -429,7 +429,10 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   more than the cell lookup. A formula which uses the position of a named set
   (`CurrentOrdinal`, `Current`) or a set alias, also in the formulas of the
   calculated members which it names, is not cached: a tuple in the formula
-  can remove the hierarchies which carry that dependency. Only a
+  can remove the hierarchies which carry that dependency. The check does not
+  find a position which the formula reads only through the current member of
+  a hierarchy, for example a calculated member of another dimension which uses
+  `CurrentOrdinal`. Only a
   `RolapCalculatedMember` is cached: one
   identity map holds its compiled formula and cache descriptor, which
   replaces the lookup of the compiled formula by `CompiledExpKey`. A visual

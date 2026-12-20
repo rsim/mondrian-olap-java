@@ -781,12 +781,15 @@ many redundant sorts. The default is true.
         <Description>
 Boolean property that controls whether to cache the values of calculated
 measures within a query, when the formula of a calculated measure does not
-depend on the current member of all hierarchies. Calculated members of other
-dimensions are evaluated for each cell. For example, a formula
+depend on the current member of all hierarchies. For example, a formula
 <code>[Customers].CurrentMember.Properties("Gender")</code> is evaluated once
 for each customer, not once for each customer and month. The cache uses the
 same dependency analysis as the expression cache, and it is used only when
-<code>mondrian.expCache.enable</code> is true. The default is false.
+<code>mondrian.expCache.enable</code> is true. Calculated members of other
+dimensions are evaluated for each cell. The cache does not see the position of
+a named set iteration which a formula reads only through the current member of
+a hierarchy, for example through a calculated member of another dimension which
+uses <code>CurrentOrdinal</code>. The default is false.
         </Description>
         <Type>boolean</Type>
         <Default>false</Default>
