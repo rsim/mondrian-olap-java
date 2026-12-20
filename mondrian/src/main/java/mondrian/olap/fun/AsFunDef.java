@@ -60,6 +60,13 @@ class AsFunDef extends FunDefBase {
                     evaluator.getNamedSetEvaluator(scopedNamedSet, false);
                 return namedSetEvaluator.evaluateTupleIterable(evaluator);
             }
+
+            // PATCH: The named set evaluator evaluates the set expression
+            // in the current context, which the calcs of this function do
+            // not show.
+            public boolean dependsOn(Hierarchy hierarchy) {
+                return true;
+            }
         };
     }
 

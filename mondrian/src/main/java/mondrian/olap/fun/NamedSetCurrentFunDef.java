@@ -54,11 +54,23 @@ public class NamedSetCurrentFunDef extends FunDefBase {
                 public Member evaluateMember(Evaluator evaluator) {
                     return namedSetExpr.getEval(evaluator).currentMember();
                 }
+
+                // PATCH: The result depends on the iteration position of the
+                // named set, which the hierarchy context does not identify.
+                public boolean dependsOn(Hierarchy hierarchy) {
+                    return true;
+                }
             };
         } else {
             return new AbstractTupleCalc(call, new Calc[0]) {
                 public Member[] evaluateTuple(Evaluator evaluator) {
                     return namedSetExpr.getEval(evaluator).currentTuple();
+                }
+
+                // PATCH: The result depends on the iteration position of the
+                // named set, which the hierarchy context does not identify.
+                public boolean dependsOn(Hierarchy hierarchy) {
+                    return true;
                 }
             };
         }

@@ -52,6 +52,12 @@ public class NamedSetCurrentOrdinalFunDef extends FunDefBase {
             public int evaluateInteger(Evaluator evaluator) {
                 return namedSetExpr.getEval(evaluator).currentOrdinal();
             }
+
+            // PATCH: The result depends on the iteration position of the
+            // named set, which the hierarchy context does not identify.
+            public boolean dependsOn(Hierarchy hierarchy) {
+                return true;
+            }
         };
     }
 }
