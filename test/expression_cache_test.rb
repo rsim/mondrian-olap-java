@@ -128,6 +128,20 @@ describe "Expression cache" do
       MDX
       assert_equal [2, 0], result.values
     end
+
+    # The formula of [Genders Above Limit] names the cube [Above Limit], which has the same unique name as the query
+    # [Above Limit]. The current ordinal of the query member must still prevent the shared Cache() result.
+    it "should evaluate a filter with the current ordinal in a redefined member in each iteration position" do
+      result = @schema_olap.execute <<~MDX
+        WITH SET [Genders] AS '{[Gender].[F], [Gender].[M]}'
+        MEMBER [Measures].[Above Limit] AS '[Genders].CurrentOrdinal'
+        MEMBER [Measures].[Count] AS 'Sum([Genders], Count(Filter({[Gender].[F]},
+          [Measures].[Genders Above Limit] >= 0 AND [Measures].[Above Limit] = 1)))'
+        SELECT {[Measures].[Count]} ON COLUMNS
+        FROM [Sales]
+      MDX
+      assert_equal 1, result.values.first
+    end
   end
 
   describe "with members which have the same name under one parent" do

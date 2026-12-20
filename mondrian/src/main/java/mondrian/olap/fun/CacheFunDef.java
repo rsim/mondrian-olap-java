@@ -23,7 +23,8 @@ import mondrian.olap.type.Type;
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 
@@ -156,7 +157,10 @@ public class CacheFunDef extends FunDefBase {
     // PATCH: A new class of the Cache() key.
     private static class NamedSetStateFinder extends MdxVisitorImpl {
         private final boolean includeSetAliases;
-        private final Set<Object> followedObjects = new HashSet<Object>();
+        // Members with the same unique name are equal, for example a query
+        // calculated member which redefines a cube calculated member.
+        private final Set<Object> followedObjects =
+            Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
         private final List<Object> namedObjects = new ArrayList<Object>();
         private int followDepth;
         private boolean found;
