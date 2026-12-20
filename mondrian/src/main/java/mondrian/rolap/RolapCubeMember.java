@@ -197,6 +197,14 @@ public class RolapCubeMember
             }
         }
         // fall through to rolap member
+        // PATCH: Pass the looked up property, so that the member does not
+        // look it up again.
+        if (member instanceof RolapMemberBase
+            && ((RolapMemberBase) member).hasBasePropertyValues())
+        {
+            return ((RolapMemberBase) member).getPropertyValue(
+                propertyName, matchCase, property);
+        }
         return member.getPropertyValue(propertyName, matchCase);
     }
 

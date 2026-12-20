@@ -289,8 +289,11 @@ public class RolapMemberBase
     }
 
     public String getName() {
-        final Object name =
-            getPropertyValue(Property.NAME.name);
+        // PATCH: getPropertyValue reads the NAME property from the property
+        // map, read it without the Property.lookup map lookup.
+        final Object name = hasBasePropertyValues()
+            ? getPropertyFromMap(Property.NAME.name, true)
+            : getPropertyValue(Property.NAME.name);
         return (name != null)
             ? String.valueOf(name)
             : keyToString(key);
@@ -347,7 +350,25 @@ public class RolapMemberBase
     }
 
     public Object getPropertyValue(String propertyName, boolean matchCase) {
-        Property property = Property.lookup(propertyName, matchCase);
+        return getPropertyValue(
+            propertyName, matchCase, Property.lookup(propertyName, matchCase));
+    }
+
+    // PATCH: Whether a subclass does not override getPropertyValue. Then
+    // getName and RolapCubeMember can skip the Property.lookup map lookup.
+    final boolean hasBasePropertyValues() {
+        return getClass() == RolapMemberBase.class;
+    }
+
+    // PATCH: Returns the value of a property which the caller has already
+    // looked up with Property.lookup. Call it only for a member with
+    // hasBasePropertyValues, because it skips the subclass overrides of
+    // getPropertyValue.
+    final Object getPropertyValue(
+        String propertyName,
+        boolean matchCase,
+        Property property)
+    {
         if (property != null) {
             Schema schema;
             Member parentMember;
