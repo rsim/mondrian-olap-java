@@ -49,6 +49,15 @@ describe "Calculated member cache" do
 
   before do
     @properties.EnableCalculatedMemberCache.set(true)
+    flush_cells
+  end
+
+  # The profiling timing counts an evaluation also in the first pass when the cells which it reads are already loaded.
+  # Each test starts without loaded cells, so the count does not depend on the order of the tests.
+  def flush_cells
+    cube = @olap.cube('Sales').raw_cube.unwrap(Java::MondrianOlap::Cube.java_class)
+    cache_control = @olap.raw_cache_control
+    cache_control.flush(cache_control.create_measures_region(cube))
   end
 
   # Returns the values of four cells, two genders by two marital statuses, and the number of formula evaluations.
@@ -79,6 +88,13 @@ describe "Calculated member cache" do
   it "should evaluate a formula with a cell value for each cell" do
     formula = %q([Gender].CurrentMember.Name || [Measures].[Unit Sales])
     assert_equal [[%w(F65336 F66222), %w(M66460 M68755)], 4], gender_by_marital_status_values(formula)
+  end
+
+  # The tuple does not depend on the Marital Status hierarchy. A cell lookup is cheaper than the cache key, which
+  # has the current member of each other hierarchy.
+  it "should evaluate a tuple formula for each cell" do
+    formula = "([Measures].[Unit Sales], [Marital Status].[M])"
+    assert_equal [[[65336.0, 65336.0], [66460.0, 66460.0]], 4], gender_by_marital_status_values(formula)
   end
 
   # The Levels function with a string argument returns a level whose hierarchy is not known when Mondrian compiles

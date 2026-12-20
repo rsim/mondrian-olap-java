@@ -10,6 +10,11 @@
 package mondrian.rolap;
 
 import mondrian.calc.*;
+import mondrian.calc.impl.ConstantCalc;
+import mondrian.calc.impl.MemberArrayValueCalc;
+import mondrian.calc.impl.MemberValueCalc;
+import mondrian.calc.impl.TupleValueCalc;
+import mondrian.calc.impl.ValueCalc;
 import mondrian.olap.*;
 import mondrian.server.Execution;
 import mondrian.server.Statement;
@@ -167,6 +172,9 @@ class RolapEvaluatorRoot {
     if ( !( calculation instanceof RolapMemberBase ) ) {
       return CALCULATED_MEMBER_NOT_CACHED;
     }
+    if ( isValueCalc( calc ) ) {
+      return CALCULATED_MEMBER_NOT_CACHED;
+    }
     final ExpCacheDescriptor descriptor =
         new ExpCacheDescriptor( ( (RolapMemberBase) calculation ).getExpression(), calc, evaluator );
     final int calculationHierarchyOrdinal = calculation.getHierarchyOrdinal();
@@ -180,6 +188,14 @@ class RolapEvaluatorRoot {
       return descriptor;
     }
     return CALCULATED_MEMBER_NOT_CACHED;
+  }
+
+  // The cache key has the current member of each dependent hierarchy, so it costs more than a cell value lookup or a
+  // constant. A cached cell value is also reused only in the cells of the hierarchies which its tuple sets.
+  private static boolean isValueCalc( Calc calc ) {
+    return calc.isWrapperFor( MemberValueCalc.class ) || calc.isWrapperFor( MemberArrayValueCalc.class )
+        || calc.isWrapperFor( TupleValueCalc.class ) || calc.isWrapperFor( ValueCalc.class )
+        || calc.isWrapperFor( ConstantCalc.class );
   }
 
   /**
