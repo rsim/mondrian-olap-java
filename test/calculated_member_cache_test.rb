@@ -144,6 +144,11 @@ describe "Calculated member cache" do
     assert_equal [[%w(#null #null), %w(F F)], 4], gender_by_marital_status_values(formula)
   end
 
+  it "should evaluate periods to date of a level from a string for each cell" do
+    formula = %q(Tail(PeriodsToDate(Levels("[Gender].[Gender]"))).Item(0).Name)
+    assert_equal [[%w(F F), %w(M M)], 4], gender_by_marital_status_values(formula)
+  end
+
   it "should evaluate a named set current ordinal for each iteration position" do
     result = @olap.execute <<~MDX
       WITH SET [Genders] AS '{[Gender].[F], [Gender].[F], [Gender].[M]}'

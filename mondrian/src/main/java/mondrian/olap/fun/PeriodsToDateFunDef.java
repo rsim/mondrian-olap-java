@@ -96,7 +96,9 @@ class PeriodsToDateFunDef extends FunDefBase {
         if ( memberCalc != null ) {
           return false;
         } else if ( levelCalc != null ) {
-          return levelCalc.getType().usesHierarchy( hierarchy, true );
+          // PATCH: The hierarchy of a level from a string, such as Levels("[Time].[Year]"), is not known before the
+          // evaluation, then the result depends on all hierarchies.
+          return levelCalc.getType().usesHierarchy( hierarchy, false );
         } else {
           return hierarchy == timeHierarchy;
         }
