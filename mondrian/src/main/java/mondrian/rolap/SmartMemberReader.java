@@ -527,6 +527,7 @@ public class SmartMemberReader implements MemberReader {
         private int position;
 
         SiblingIterator(MemberReader reader, RolapMember member) {
+            // PATCH: See parentIterator and indexOfMember.
             this.reader = reader;
             this.parent = member.getParentMember();
             List<RolapMember> siblingList;
@@ -567,6 +568,7 @@ public class SmartMemberReader implements MemberReader {
         }
 
         boolean hasNext() {
+            // PATCH: See parentIterator.
             return (this.position < this.siblings.size() - 1)
                 || (parentIterator() != null)
                 && parentIterator().hasNext();
@@ -577,6 +579,7 @@ public class SmartMemberReader implements MemberReader {
         }
 
         RolapMember nextMember() {
+            // PATCH: See parentIterator.
             if (++this.position >= this.siblings.size()) {
                 if (parentIterator() == null) {
                     throw Util.newInternal("there is no next member");
@@ -591,6 +594,7 @@ public class SmartMemberReader implements MemberReader {
         }
 
         boolean hasPrevious() {
+            // PATCH: See parentIterator.
             return (this.position > 0)
                 || (parentIterator() != null)
                 && parentIterator().hasPrevious();
@@ -601,6 +605,7 @@ public class SmartMemberReader implements MemberReader {
         }
 
         RolapMember previousMember() {
+            // PATCH: See parentIterator.
             if (--this.position < 0) {
                 if (parentIterator() == null) {
                     throw Util.newInternal("there is no next member");
