@@ -150,6 +150,7 @@ class DescendantsFunDef extends FunDefBase {
     };
   }
 
+  // PATCH: A new method with the member branch of compileCall, so that cacheResults can wrap it.
   private ListCalc compileMemberDescendants( ResolvedFunCall call, ExpCompiler compiler ) {
     final MemberCalc memberCalc = compiler.compileMember( call.getArg( 0 ) );
     Flag flag = Flag.SELF;

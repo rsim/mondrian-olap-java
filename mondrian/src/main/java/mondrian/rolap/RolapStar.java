@@ -233,14 +233,17 @@ public class RolapStar {
         // idle thread does not keep the segment data in memory.
         private SoftReference<SegmentWithData> lastSegmentRef;
 
+        // PATCH: A new method of the last segment of the cell lookup.
         private SegmentWithData getLastSegment() {
             return lastSegmentRef == null ? null : lastSegmentRef.get();
         }
 
+        // PATCH: A new method of the last segment of the cell lookup.
         private void setLastSegment(SegmentWithData segment) {
             lastSegmentRef = new SoftReference<SegmentWithData>(segment);
         }
 
+        // PATCH: A new method of the last segment of the cell lookup.
         private void clearSegments() {
             segmentRefs.clear();
             lastSegmentRef = null;

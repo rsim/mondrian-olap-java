@@ -560,6 +560,7 @@ public class SmartMemberReader implements MemberReader {
             return siblingList.indexOf(member);
         }
 
+        // PATCH: A new method of the lazy parent iterator.
         private SiblingIterator parentIterator() {
             if (parentIterator == null && parent != null) {
                 parentIterator = new SiblingIterator(reader, parent);

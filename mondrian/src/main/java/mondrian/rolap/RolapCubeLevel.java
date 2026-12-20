@@ -239,6 +239,7 @@ public class RolapCubeLevel extends RolapLevel {
     // the column of another base cube.
     private volatile BaseCubeKeyColumn lastBaseCubeKeyColumn;
 
+    // PATCH: A new class, see lastBaseCubeKeyColumn.
     private static final class BaseCubeKeyColumn {
         private final RolapCube baseCube;
         private final RolapStar.Column column;
