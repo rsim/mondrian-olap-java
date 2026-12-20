@@ -79,4 +79,41 @@ describe "Expression cache" do
     MDX
     assert_equal [0, 1], result.values
   end
+
+  describe "with a query calculated member which redefines a cube calculated member" do
+    before(:all) do
+      schema = define_schema do
+        cube 'Sales' do
+          table 'sales_fact_1997'
+          dimension 'Gender', foreign_key: 'customer_id' do
+            hierarchy has_all: true, all_member_name: 'All Genders', primary_key: 'customer_id' do
+              table 'customer'
+              level 'Gender', column: 'gender', unique_members: true
+            end
+          end
+          measure 'Unit Sales', column: 'unit_sales', aggregator: 'sum'
+          calculated_member 'Above Limit', dimension: 'Measures', formula: '[Measures].[Unit Sales] - 100000'
+          calculated_member 'Genders Above Limit', dimension: 'Measures',
+            formula: 'Count(Filter([Gender].[Gender].Members, [Measures].[Above Limit] > 0))'
+        end
+      end
+      @schema_olap = Mondrian::OLAP::Connection.create(CONNECTION_PARAMS.except(:catalog).merge(schema: schema))
+    end
+
+    after(:all) do
+      @schema_olap.close
+    end
+
+    # The formulas of both Count calls have the same MDX text, which names another member in each formula.
+    it "should evaluate the identical set expressions of the two members separately" do
+      result = @schema_olap.execute <<~MDX
+        WITH MEMBER [Measures].[Above Limit] AS '[Measures].[Unit Sales] - 200000'
+        MEMBER [Measures].[Query Genders Above Limit] AS
+          'Count(Filter([Gender].[Gender].Members, [Measures].[Above Limit] > 0))'
+        SELECT {[Measures].[Genders Above Limit], [Measures].[Query Genders Above Limit]} ON COLUMNS
+        FROM [Sales]
+      MDX
+      assert_equal [2, 0], result.values
+    end
+  end
 end

@@ -21,6 +21,7 @@ import mondrian.olap.type.SetType;
 import mondrian.olap.type.Type;
 
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -98,14 +99,20 @@ public class CacheFunDef extends FunDefBase {
 
     // PATCH: Identical expressions of one cube share the cached results, for
     // example the set of Sum(Filter(...)) / Count(Filter(...)). The MDX text
-    // identifies an expression, unless it uses the position of a named set
-    // or a set alias, see usesNamedSetPositionOrSetAlias.
+    // and the calculated members and named sets which it names identify an
+    // expression, unless it uses the position of a named set or a set alias,
+    // see usesNamedSetPositionOrSetAlias. A query calculated member can
+    // redefine a cube calculated member with the same name, so the text alone
+    // does not identify them.
     static Object cacheKey(Exp exp, ExpCompiler compiler) {
-        if (usesNamedSetPositionOrSetAlias(exp)) {
+        final NamedSetStateFinder finder = new NamedSetStateFinder(exp, true);
+        if (finder.found) {
             return exp;
         }
         return Arrays.asList(
-            compiler.getEvaluator().getCube(), Util.unparse(exp));
+            compiler.getEvaluator().getCube(),
+            Util.unparse(exp),
+            new IdentityKey(finder.namedObjects.toArray()));
     }
 
     /**
@@ -116,7 +123,7 @@ public class CacheFunDef extends FunDefBase {
      * also when a tuple overrides the current members.
      */
     public static boolean usesNamedSetPosition(Exp exp) {
-        return usesNamedSetState(exp, false);
+        return new NamedSetStateFinder(exp, false).found;
     }
 
     /**
@@ -126,53 +133,118 @@ public class CacheFunDef extends FunDefBase {
      * the same name for other sets.
      */
     public static boolean usesNamedSetPositionOrSetAlias(Exp exp) {
-        return usesNamedSetState(exp, true);
+        return new NamedSetStateFinder(exp, true).found;
     }
 
-    // The function follows the formulas of the calculated members which the
-    // expression names. It does not find a calculated member which the
-    // expression reaches only through the current member of a hierarchy or
-    // through StrToMember.
-    private static boolean usesNamedSetState(
-        Exp exp,
-        final boolean includeSetAliases)
-    {
-        final boolean[] found = {false};
-        final Set<Member> visitedMembers = new HashSet<Member>();
-        exp.accept(
-            new MdxVisitorImpl() {
-                public Object visit(ResolvedFunCall call) {
-                    final FunDef funDef = call.getFunDef();
-                    if (funDef instanceof NamedSetCurrentOrdinalFunDef
-                        || funDef instanceof NamedSetCurrentFunDef)
-                    {
-                        found[0] = true;
-                    }
-                    return null;
-                }
+    // The finder follows the formulas of the calculated members and the
+    // definitions of the named sets which the expression names, each once.
+    // It does not find a calculated member which the expression reaches only
+    // through the current member of a hierarchy or through StrToMember.
+    // It collects the calculated members and named sets which the expression
+    // itself names, not those of the formulas and definitions which it
+    // follows.
+    private static class NamedSetStateFinder extends MdxVisitorImpl {
+        private final boolean includeSetAliases;
+        private final Set<Object> followedObjects = new HashSet<Object>();
+        private final List<Object> namedObjects = new ArrayList<Object>();
+        private int followDepth;
+        private boolean found;
 
-                public Object visit(NamedSetExpr namedSetExpr) {
-                    if (includeSetAliases
-                        && namedSetExpr.getNamedSet()
-                            instanceof Query.ScopedNamedSet)
-                    {
-                        found[0] = true;
-                    }
-                    return null;
-                }
+        NamedSetStateFinder(Exp exp, boolean includeSetAliases) {
+            this.includeSetAliases = includeSetAliases;
+            exp.accept(this);
+        }
 
-                public Object visit(MemberExpr memberExpr) {
-                    final Member member = memberExpr.getMember();
-                    if (member.isCalculated()
-                        && member.getExpression() != null
-                        && visitedMembers.add(member))
-                    {
-                        member.getExpression().accept(this);
-                    }
-                    return null;
+        public Object visit(ResolvedFunCall call) {
+            final FunDef funDef = call.getFunDef();
+            if (funDef instanceof NamedSetCurrentOrdinalFunDef
+                || funDef instanceof NamedSetCurrentFunDef)
+            {
+                found = true;
+            }
+            if (found) {
+                turnOffVisitChildren();
+            }
+            return null;
+        }
+
+        public Object visit(NamedSetExpr namedSetExpr) {
+            // NamedSetExpr visits the definition of its named set unless this
+            // method turns it off. The finder follows the definition itself.
+            turnOffVisitChildren();
+            final NamedSet namedSet = namedSetExpr.getNamedSet();
+            if (includeSetAliases
+                && namedSet instanceof Query.ScopedNamedSet)
+            {
+                found = true;
+            }
+            if (followDepth == 0) {
+                namedObjects.add(namedSet);
+            }
+            follow(namedSet, namedSet.getExp());
+            return null;
+        }
+
+        public Object visit(MemberExpr memberExpr) {
+            final Member member = memberExpr.getMember();
+            if (member.isCalculated()) {
+                if (followDepth == 0) {
+                    namedObjects.add(member);
                 }
-            });
-        return found[0];
+                follow(member, member.getExpression());
+            }
+            return null;
+        }
+
+        private void follow(Object namedObject, Exp definition) {
+            if (found || definition == null
+                || !followedObjects.add(namedObject))
+            {
+                return;
+            }
+            followDepth++;
+            try {
+                definition.accept(this);
+            } finally {
+                followDepth--;
+            }
+        }
+    }
+
+    // A list of objects which are equal only to the same objects. Two
+    // calculated members or named sets with the same name are equal by name.
+    private static final class IdentityKey {
+        private final Object[] objects;
+        private final int hash;
+
+        IdentityKey(Object[] objects) {
+            this.objects = objects;
+            int hash = 1;
+            for (Object object : objects) {
+                hash = 31 * hash + System.identityHashCode(object);
+            }
+            this.hash = hash;
+        }
+
+        public int hashCode() {
+            return hash;
+        }
+
+        public boolean equals(Object other) {
+            if (!(other instanceof IdentityKey)) {
+                return false;
+            }
+            final Object[] otherObjects = ((IdentityKey) other).objects;
+            if (otherObjects.length != objects.length) {
+                return false;
+            }
+            for (int i = 0; i < objects.length; i++) {
+                if (objects[i] != otherObjects[i]) {
+                    return false;
+                }
+            }
+            return true;
+        }
     }
 
     public static class CacheFunResolver extends ResolverBase {

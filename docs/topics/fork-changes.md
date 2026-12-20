@@ -439,8 +439,10 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   for each map lookup and the put, and `RolapEvaluatorRoot#getCacheResult`
   skips the temporary results map when it is empty.
 - **Shared `Cache()` results** — `CacheFunDef` identifies its expression by
-  the cube and the MDX text (`ExpCacheDescriptor#getCacheKey`), so identical
-  expressions share the cached result, for example the set of
+  the cube, the MDX text and the calculated members and named sets which the
+  text names, compared by identity (`ExpCacheDescriptor#getCacheKey`). A
+  query calculated member can redefine a cube calculated member with the same
+  name. Identical expressions share the cached result, for example the set of
   `Sum(Filter(...)) / Count(Filter(...))`. Two kinds of expressions keep
   the expression object as their key. An expression with the
   `CurrentOrdinal` or the `Current` tuple of a named set, also in the
