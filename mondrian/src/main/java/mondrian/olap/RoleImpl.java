@@ -177,6 +177,7 @@ public class RoleImpl implements Role {
             || access == Access.NONE
             || access == Access.CUSTOM;
         Util.assertPrecondition(isMutable(), "isMutable()");
+        // PATCH: See LOGGER.
         if (LOGGER.isTraceEnabled()) {
             LOGGER.trace(
                 "Grant " + access + " on cube " + cube.getName());
@@ -207,6 +208,7 @@ public class RoleImpl implements Role {
         // Both 'custom' and 'all' are good enough
         Access access = cubeGrants.get(cube);
         if (access != null) {
+            // PATCH: See LOGGER.
             if (LOGGER.isTraceEnabled()) {
                 LOGGER.trace(
                     "Access level " + access
@@ -252,6 +254,7 @@ public class RoleImpl implements Role {
             || access == Access.NONE
             || access == Access.CUSTOM;
         Util.assertPrecondition(isMutable(), "isMutable()");
+        // PATCH: See LOGGER.
         if (LOGGER.isTraceEnabled()) {
             LOGGER.trace(
                 "Grant " + access + " on dimension " + dimension.getUniqueName());
@@ -288,6 +291,7 @@ public class RoleImpl implements Role {
                 }
             }
             if (canAccess) {
+                // PATCH: See LOGGER.
                 if (LOGGER.isTraceEnabled()) {
                     LOGGER.trace(
                         "Access level " + access
@@ -453,6 +457,7 @@ public class RoleImpl implements Role {
         assert bottomLevel == null || bottomLevel.getHierarchy() == hierarchy;
         assert isMutable();
         assert rollupPolicy != null;
+        // PATCH: See LOGGER.
         if (LOGGER.isTraceEnabled()) {
             LOGGER.trace(
                 "Granting access " + access + " on hierarchy "
@@ -487,6 +492,7 @@ public class RoleImpl implements Role {
         assert hierarchy != null;
         HierarchyAccessImpl hierarchyAccess = hierarchyGrants.get(hierarchy);
         if (hierarchyAccess != null) {
+            // PATCH: See LOGGER.
             if (LOGGER.isTraceEnabled()) {
                 LOGGER.trace(
                     "Access level " + hierarchyAccess.access
@@ -557,6 +563,7 @@ public class RoleImpl implements Role {
                     level))
             {
                 // We're good. Let it through.
+                // PATCH: See LOGGER.
                 if (LOGGER.isTraceEnabled()) {
                     LOGGER.trace(
                         "Access level " + hierarchyAccess.access
@@ -644,6 +651,7 @@ public class RoleImpl implements Role {
         }
         // Then let's check ask the parent level.
         Access access = getAccess(member.getLevel());
+        // PATCH: See LOGGER.
         if (LOGGER.isTraceEnabled()) {
             LOGGER.trace(
                 "Access level " + access
@@ -657,6 +665,7 @@ public class RoleImpl implements Role {
     public Access getAccess(NamedSet set) {
         Util.assertPrecondition(set != null, "set != null");
         // TODO Named sets cannot be secured at the moment.
+        // PATCH: See LOGGER.
         if (LOGGER.isTraceEnabled()) {
             LOGGER.trace(
                 "Access level ALL "
@@ -783,6 +792,7 @@ public class RoleImpl implements Role {
             {
                 MemberAccess mAccess = memberIter.next();
                 if (mAccess.member.isChildOrEqualTo(member)) {
+                    // PATCH: See LOGGER.
                     if (LOGGER.isTraceEnabled()) {
                         LOGGER.trace(
                             "Member grant " + mAccess
@@ -920,6 +930,7 @@ public class RoleImpl implements Role {
             Access access = mAccess == null ? null : mAccess.access;
             // Check for an explicit deny.
             if (access == Access.NONE) {
+                // PATCH: See LOGGER.
                 if (LOGGER.isTraceEnabled()) {
                     LOGGER.trace(
                         "Access level " + Access.NONE
