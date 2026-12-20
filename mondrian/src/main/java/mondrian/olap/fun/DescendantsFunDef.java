@@ -121,6 +121,7 @@ class DescendantsFunDef extends FunDefBase {
       return generateCall.accept( compiler );
     }
 
+    // PATCH: The descendants of a member are cached, see cacheResults.
     return cacheResults( call, compileMemberDescendants( call, compiler ), compiler );
   }
 

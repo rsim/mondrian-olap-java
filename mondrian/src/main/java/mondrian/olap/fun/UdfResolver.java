@@ -237,6 +237,7 @@ public class UdfResolver implements Resolver {
         }
 
         public boolean dependsOn(Hierarchy hierarchy) {
+            // PATCH: See udfDependsOn.
             return udfDependsOn(udf, exp, getCalcs(), hierarchy);
         }
     }
@@ -306,6 +307,7 @@ public class UdfResolver implements Resolver {
 
         @Override
         public boolean dependsOn(Hierarchy hierarchy) {
+            // PATCH: See udfDependsOn.
             return udfDependsOn(udf, exp, getCalcs(), hierarchy);
         }
     }

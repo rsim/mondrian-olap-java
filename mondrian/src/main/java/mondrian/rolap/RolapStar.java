@@ -584,6 +584,7 @@ public class RolapStar {
 
             // Clear aggregation cache for the current thread context.
             localBars.get().aggregations.clear();
+            // PATCH: Also clears the last segment of the cell lookup.
             localBars.get().clearSegments();
         }
     }

@@ -1108,6 +1108,7 @@ public class RolapEvaluator implements Evaluator {
   }
 
   public final Object getCachedResult( ExpCacheDescriptor cacheDescriptor ) {
+    // PATCH: Delegates to the method which also evaluates a calculation.
     return getCachedResult( cacheDescriptor, null );
   }
 

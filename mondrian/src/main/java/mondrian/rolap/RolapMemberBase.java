@@ -350,6 +350,7 @@ public class RolapMemberBase
     }
 
     public Object getPropertyValue(String propertyName, boolean matchCase) {
+        // PATCH: Delegates with the looked up property, see hasBasePropertyValues.
         return getPropertyValue(
             propertyName, matchCase, Property.lookup(propertyName, matchCase));
     }
