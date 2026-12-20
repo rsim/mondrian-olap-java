@@ -324,7 +324,10 @@ uses it to attribute evaluation time per calculated member (using
 or Hierarchy>, ...])` evaluates an MDX expression in another cube (see
 [packages/olap-fun.md](../packages/olap-fun.md#cross-cube-lookups-lookupcube-fork)).
 The new classes are `LookupCubeFunDef`, `LookupCubeContext` and
-`LookupCubeEvaluatorRoot`. The `// PATCH:` changes to existing classes are:
+`LookupCubeEvaluatorRoot`. `LookupCubeEvaluatorRoot#getQueryStartTime`
+returns the start time of the source query, so the formulas of both cubes get
+the same time from functions which use it, such as the eazyBI `Now()`.
+The `// PATCH:` changes to existing classes are:
 
 - **`BuiltinFunTable`** registers the resolver.
 - **`RolapEvaluator#evaluateInCube`** is the entry point. It also limits
