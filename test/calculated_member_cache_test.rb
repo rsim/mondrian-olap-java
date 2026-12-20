@@ -189,4 +189,68 @@ describe "Calculated member cache" do
     # The ordinals are 0, 1 and 2, the first two in the same Gender context.
     assert_equal 3, result.values.first
   end
+
+  # The formula sets the Marital Status member, so the cache reuses its value for all Marital Status members.
+  # Each query must return the same values with and without the cache.
+  describe "in FoodMart queries" do
+    before(:all) do
+      @foodmart_olap = Mondrian::OLAP::Connection.create(CONNECTION_PARAMS)
+    end
+
+    after(:all) do
+      @foodmart_olap.role_name = nil
+      @foodmart_olap.close
+    end
+
+    def values_without_and_with_cache(select)
+      [false, true].map do |enabled|
+        @properties.EnableCalculatedMemberCache.set(enabled)
+        @foodmart_olap.execute(<<~MDX).values
+          WITH MEMBER [Measures].[m] AS '([Measures].[Unit Sales], [Marital Status].[M]) + 0'
+          #{select}
+        MDX
+      end
+    end
+
+    def assert_same_values_with_cache(select)
+      without_cache, with_cache = values_without_and_with_cache(select)
+      refute_empty without_cache.flatten.compact
+      assert_equal without_cache, with_cache
+    end
+
+    it "should return the same values with a compound slicer" do
+      assert_same_values_with_cache <<~MDX
+        SELECT {[Measures].[m]} ON COLUMNS, [Marital Status].[Marital Status].Members ON ROWS
+        FROM [Sales]
+        WHERE {[Time].[1997].[Q1], [Time].[1997].[Q2]}
+      MDX
+    end
+
+    it "should return the same values on a NON EMPTY axis" do
+      assert_same_values_with_cache <<~MDX
+        SELECT {[Measures].[m]} ON COLUMNS,
+          NON EMPTY Crossjoin([Marital Status].[Marital Status].Members, [Store].[Store State].Members) ON ROWS
+        FROM [Sales]
+      MDX
+    end
+
+    it "should return the same values with a role" do
+      @foodmart_olap.role_name = "California manager"
+      assert_same_values_with_cache <<~MDX
+        SELECT {[Measures].[m]} ON COLUMNS,
+          Crossjoin([Marital Status].[Marital Status].Members, [Store].[Store City].Members) ON ROWS
+        FROM [Sales]
+      MDX
+    ensure
+      @foodmart_olap.role_name = nil
+    end
+
+    it "should return the same values in a virtual cube" do
+      assert_same_values_with_cache <<~MDX
+        SELECT {[Measures].[m], [Measures].[Warehouse Sales]} ON COLUMNS,
+          Crossjoin([Marital Status].[Marital Status].Members, [Product].[Product Family].Members) ON ROWS
+        FROM [Warehouse and Sales]
+      MDX
+    end
+  end
 end
