@@ -188,7 +188,10 @@ class RolapEvaluatorRoot {
     if ( isValueCalc( calc ) || CacheFunDef.usesNamedSetPositionOrSetAlias( calculatedMember.getExpression() ) ) {
       return null;
     }
-    final ExpCacheDescriptor descriptor = new ExpCacheDescriptor( calculatedMember.getExpression(), calc, evaluator );
+    // The descriptor has its own key: a function such as Rank keys its own cached results by the expression, which is
+    // the whole formula when the formula is only a call of that function.
+    final ExpCacheDescriptor descriptor =
+        new ExpCacheDescriptor( calculatedMember.getExpression(), calc, evaluator, new Object() );
     final int calculationHierarchyOrdinal = calculatedMember.getHierarchyOrdinal();
     int dependentHierarchyCount = 0;
     for ( int hierarchyOrdinal : descriptor.getDependentHierarchyOrdinals() ) {
