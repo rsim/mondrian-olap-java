@@ -140,6 +140,7 @@ class RolapEvaluatorRoot {
    * The compiled formula of a calculated member, and the expression cache descriptor for its values, or null when its
    * values are not cached.
    */
+  // PATCH: A new class of the calculated member cache.
   static final class CalculatedMemberEntry {
     final Calc calc;
     final ExpCacheDescriptor cacheDescriptor;
@@ -166,6 +167,7 @@ class RolapEvaluatorRoot {
    *          Evaluator
    * @return Compiled formula and cache descriptor
    */
+  // PATCH: A new method of the calculated member cache.
   final CalculatedMemberEntry getCalculatedMemberEntry( RolapCalculatedMember calculatedMember,
       RolapEvaluator evaluator ) {
     CalculatedMemberEntry entry = calculatedMemberEntries.get( calculatedMember );
@@ -179,6 +181,7 @@ class RolapEvaluatorRoot {
     return entry;
   }
 
+  // PATCH: A new method of the calculated member cache.
   private ExpCacheDescriptor createCalculatedMemberCacheDescriptor( RolapCalculatedMember calculatedMember, Calc calc,
       RolapEvaluator evaluator ) {
     // A cache key has no position of a named set, see CacheFunDef.usesNamedSetPositionOrSetAlias.
@@ -201,6 +204,7 @@ class RolapEvaluatorRoot {
 
   // The cache key has the current member of each dependent hierarchy, so it costs more than a cell value lookup or a
   // constant. A cached cell value is also reused only in the cells of the hierarchies which its tuple sets.
+  // PATCH: A new method of the calculated member cache.
   private static boolean isValueCalc( Calc calc ) {
     return calc.isWrapperFor( MemberValueCalc.class ) || calc.isWrapperFor( MemberArrayValueCalc.class )
         || calc.isWrapperFor( TupleValueCalc.class ) || calc.isWrapperFor( ValueCalc.class )

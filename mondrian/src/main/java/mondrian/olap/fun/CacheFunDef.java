@@ -130,6 +130,7 @@ public class CacheFunDef extends FunDefBase {
      * position. Such an expression can have another value in each position,
      * also when a tuple overrides the current members.
      */
+    // PATCH: A new method of the Cache() key.
     public static boolean usesNamedSetPosition(Exp exp) {
         return new NamedSetStateFinder(exp, false).found;
     }
@@ -140,6 +141,7 @@ public class CacheFunDef extends FunDefBase {
      * ({...} AS name) by its name, and two formulas can define an alias with
      * the same name for other sets.
      */
+    // PATCH: A new method of the Cache() key.
     public static boolean usesNamedSetPositionOrSetAlias(Exp exp) {
         return new NamedSetStateFinder(exp, true).found;
     }
@@ -151,6 +153,7 @@ public class CacheFunDef extends FunDefBase {
     // It collects the members and named sets which the expression
     // itself names, not those of the formulas and definitions which it
     // follows.
+    // PATCH: A new class of the Cache() key.
     private static class NamedSetStateFinder extends MdxVisitorImpl {
         private final boolean includeSetAliases;
         private final Set<Object> followedObjects = new HashSet<Object>();
@@ -223,6 +226,7 @@ public class CacheFunDef extends FunDefBase {
 
     // A list of objects which are equal only to the same objects. Two members
     // or named sets with the same unique name are equal by name.
+    // PATCH: A new class of the Cache() key.
     private static final class IdentityKey {
         private final Object[] objects;
         private final int hash;
