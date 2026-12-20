@@ -1040,6 +1040,8 @@ public class RolapEvaluator implements Evaluator {
     // in NON EMPTY mode the result depends on everything, e.g.
     // "NON EMPTY [Customer].[Name].members" may return different results
     // for 1997-01 and 1997-02
+    // PATCH: The key starts with the cache key of the descriptor, not with its expression, and an
+    // ExpResultCacheKey holds the parts.
     final Object[] parts;
     int index = 0;
     if ( nonEmpty ) {

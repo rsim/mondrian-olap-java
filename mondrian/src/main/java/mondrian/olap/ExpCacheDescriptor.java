@@ -39,6 +39,7 @@ public class ExpCacheDescriptor {
      * @param evaluator Evaluator
      */
     public ExpCacheDescriptor(Exp exp, Calc calc, Evaluator evaluator) {
+        // PATCH: The expression identifies its results, see getCacheKey.
         this(exp, calc, evaluator, exp);
     }
 
@@ -51,6 +52,7 @@ public class ExpCacheDescriptor {
      * @param evaluator Evaluator
      * @param cacheKey Key of the results, see {@link #getCacheKey()}
      */
+    // PATCH: A constructor with the key of the results.
     public ExpCacheDescriptor(
         Exp exp, Calc calc, Evaluator evaluator, Object cacheKey)
     {
@@ -77,6 +79,7 @@ public class ExpCacheDescriptor {
      * @param compiler Compiler
      */
     public ExpCacheDescriptor(Exp exp, ExpCompiler compiler) {
+        // PATCH: The expression identifies its results, see getCacheKey.
         this(exp, compiler, exp);
     }
 
@@ -87,6 +90,7 @@ public class ExpCacheDescriptor {
      * @param compiler Compiler
      * @param cacheKey Key of the results, see {@link #getCacheKey()}
      */
+    // PATCH: A constructor with the key of the results.
     public ExpCacheDescriptor(Exp exp, ExpCompiler compiler, Object cacheKey) {
         this.exp = exp;
         this.cacheKey = cacheKey;

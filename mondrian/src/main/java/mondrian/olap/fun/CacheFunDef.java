@@ -61,6 +61,7 @@ public class CacheFunDef extends FunDefBase {
 
     public Calc compileCall(ResolvedFunCall call, ExpCompiler compiler) {
         final Exp exp = call.getArg(0);
+        // PATCH: Identical expressions share the results, see cacheKey.
         final ExpCacheDescriptor cacheDescriptor =
                 new ExpCacheDescriptor(exp, compiler, cacheKey(exp, compiler));
         if (call.getType() instanceof SetType) {

@@ -176,6 +176,7 @@ public class RolapStar {
                 if (pinSet != null) {
                     ((AggregationManager.PinSetImpl) pinSet).add(segment);
                 }
+                // PATCH: The next request of this thread reads this segment first.
                 bar.setLastSegment(segment);
                 return o;
             }
