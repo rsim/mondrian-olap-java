@@ -41,6 +41,21 @@ describe "Member navigation" do
     )
   end
 
+  # The two Filter conditions differ, so only the Descendants cache shares the result of the identical Descendants.
+  # The profiling timing counts the evaluations of the calculated member in the member argument of Descendants.
+  it "should evaluate identical Descendants of a formula once" do
+    descendants = "Descendants(StrToMember([Measures].[Country Name]), [Customers].[State Province])"
+    result = @olap.execute(<<~MDX, profiling: true)
+      WITH MEMBER [Measures].[Country Name] AS '[Customers].[USA].UniqueName'
+      MEMBER [Measures].[m] AS 'Count(Filter(#{descendants}, [Customers].CurrentMember.Name < "M")) +
+        10 * Count(Filter(#{descendants}, [Customers].CurrentMember.Name > "M"))'
+      SELECT {[Measures].[m]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    evaluations = result.profiling_timing_string[/\[Measures\]\.\[Country Name\] invoked (\d+) times/, 1].to_i
+    assert_equal [21, 1], [result.values.first, evaluations]
+  end
+
   # Hierarchize sorts the list of its set argument. The other formula reads the same Descendants list from the cache.
   it "should not change the cached descendants when a function sorts them" do
     descendants = "Descendants([Customers].[USA].[OR], [Customers].[City], SELF_AND_BEFORE)"
