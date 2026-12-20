@@ -16,6 +16,7 @@ import mondrian.mdx.ResolvedFunCall;
 import mondrian.olap.*;
 import mondrian.olap.type.*;
 import mondrian.rolap.agg.CellRequestQuantumExceededException;
+import mondrian.spi.HierarchyDependentFunction;
 import mondrian.spi.UserDefinedFunction;
 
 import java.util.*;
@@ -180,6 +181,24 @@ public class UdfResolver implements Resolver {
         }
     }
 
+    // PATCH: A function which implements HierarchyDependentFunction depends
+    // only on the hierarchies which it declares and on the dependencies of its
+    // arguments. This enables the expression cache for it.
+    private static boolean udfDependsOn(
+        UserDefinedFunction udf,
+        Exp exp,
+        Calc[] calcs,
+        Hierarchy hierarchy)
+    {
+        if (!(udf instanceof HierarchyDependentFunction)) {
+            // Be pessimistic. This effectively disables expression caching.
+            return true;
+        }
+        return AbstractCalc.anyDepends(calcs, hierarchy)
+            || ((HierarchyDependentFunction) udf).dependsOn(
+                hierarchy, ((ResolvedFunCall) exp).getArgs());
+    }
+
     /**
      * Expression that evaluates a scalar user-defined function.
      */
@@ -218,8 +237,7 @@ public class UdfResolver implements Resolver {
         }
 
         public boolean dependsOn(Hierarchy hierarchy) {
-            // Be pessimistic. This effectively disables expression caching.
-            return true;
+            return udfDependsOn(udf, exp, getCalcs(), hierarchy);
         }
     }
 
@@ -288,8 +306,7 @@ public class UdfResolver implements Resolver {
 
         @Override
         public boolean dependsOn(Hierarchy hierarchy) {
-            // Be pessimistic. This effectively disables expression caching.
-            return true;
+            return udfDependsOn(udf, exp, getCalcs(), hierarchy);
         }
     }
 
