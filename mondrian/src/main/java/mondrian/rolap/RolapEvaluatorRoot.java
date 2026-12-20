@@ -128,16 +128,30 @@ class RolapEvaluatorRoot {
     this.recursionCheckCommandCount = ( defaultMembers.length << 4 );
   }
 
-  // PATCH: Cache of calculated member values, see getCalculatedMemberCacheDescriptor.
+  // PATCH: Compiled formulas of calculated members and the cache of their values, see getCalculatedMemberEntry.
   private final boolean calculatedMemberCacheEnabled =
       MondrianProperties.instance().EnableExpCache.get()
           && MondrianProperties.instance().EnableCalculatedMemberCache.get();
-  private final Map<Calc, Object> calculatedMemberCacheDescriptors = new IdentityHashMap<Calc, Object>();
-  private static final Object CALCULATED_MEMBER_NOT_CACHED = new Object();
+  private final Map<RolapCalculatedMember, CalculatedMemberEntry> calculatedMemberEntries =
+      new IdentityHashMap<RolapCalculatedMember, CalculatedMemberEntry>();
 
   /**
-   * Returns the expression cache descriptor for the values of a calculated member, or null when its values are not
-   * cached.
+   * The compiled formula of a calculated member, and the expression cache descriptor for its values, or null when its
+   * values are not cached.
+   */
+  static final class CalculatedMemberEntry {
+    final Calc calc;
+    final ExpCacheDescriptor cacheDescriptor;
+
+    private CalculatedMemberEntry( Calc calc, ExpCacheDescriptor cacheDescriptor ) {
+      this.calc = calc;
+      this.cacheDescriptor = cacheDescriptor;
+    }
+  }
+
+  /**
+   * Returns the compiled formula of a calculated member and the cache descriptor of its values. One identity map
+   * lookup replaces the lookup of the compiled formula by its expression and the lookup of its cache descriptor.
    *
    * <p>
    * The values are cached when the formula does not depend on the current member of a hierarchy other than the
@@ -145,39 +159,32 @@ class RolapEvaluatorRoot {
    * hierarchies. The calculated member sets the context of its own hierarchy before its formula is evaluated, so that
    * hierarchy is not counted.
    *
-   * @param calculation
+   * @param calculatedMember
    *          Calculated member
-   * @param calc
-   *          Compiled formula of the calculated member
    * @param evaluator
    *          Evaluator
-   * @return Cache descriptor, or null
+   * @return Compiled formula and cache descriptor
    */
-  final ExpCacheDescriptor getCalculatedMemberCacheDescriptor( RolapCalculation calculation, Calc calc,
+  final CalculatedMemberEntry getCalculatedMemberEntry( RolapCalculatedMember calculatedMember,
       RolapEvaluator evaluator ) {
-    if ( !calculatedMemberCacheEnabled ) {
-      return null;
+    CalculatedMemberEntry entry = calculatedMemberEntries.get( calculatedMember );
+    if ( entry == null ) {
+      final Calc calc = calculatedMember.getCompiledExpression( this );
+      final ExpCacheDescriptor cacheDescriptor =
+          calculatedMemberCacheEnabled ? createCalculatedMemberCacheDescriptor( calculatedMember, calc, evaluator ) : null;
+      entry = new CalculatedMemberEntry( calc, cacheDescriptor );
+      calculatedMemberEntries.put( calculatedMember, entry );
     }
-    Object descriptor = calculatedMemberCacheDescriptors.get( calc );
-    if ( descriptor == null ) {
-      descriptor = createCalculatedMemberCacheDescriptor( calculation, calc, evaluator );
-      calculatedMemberCacheDescriptors.put( calc, descriptor );
-    }
-    return descriptor == CALCULATED_MEMBER_NOT_CACHED ? null : (ExpCacheDescriptor) descriptor;
+    return entry;
   }
 
-  private Object createCalculatedMemberCacheDescriptor( RolapCalculation calculation, Calc calc,
+  private ExpCacheDescriptor createCalculatedMemberCacheDescriptor( RolapCalculatedMember calculatedMember, Calc calc,
       RolapEvaluator evaluator ) {
-    // A compound slicer tuple is a calculation which is not a member.
-    if ( !( calculation instanceof RolapMemberBase ) ) {
-      return CALCULATED_MEMBER_NOT_CACHED;
-    }
     if ( isValueCalc( calc ) ) {
-      return CALCULATED_MEMBER_NOT_CACHED;
+      return null;
     }
-    final ExpCacheDescriptor descriptor =
-        new ExpCacheDescriptor( ( (RolapMemberBase) calculation ).getExpression(), calc, evaluator );
-    final int calculationHierarchyOrdinal = calculation.getHierarchyOrdinal();
+    final ExpCacheDescriptor descriptor = new ExpCacheDescriptor( calculatedMember.getExpression(), calc, evaluator );
+    final int calculationHierarchyOrdinal = calculatedMember.getHierarchyOrdinal();
     int dependentHierarchyCount = 0;
     for ( int hierarchyOrdinal : descriptor.getDependentHierarchyOrdinals() ) {
       if ( hierarchyOrdinal != calculationHierarchyOrdinal ) {
@@ -187,7 +194,7 @@ class RolapEvaluatorRoot {
     if ( dependentHierarchyCount < defaultMembers.length - 1 ) {
       return descriptor;
     }
-    return CALCULATED_MEMBER_NOT_CACHED;
+    return null;
   }
 
   // The cache key has the current member of each dependent hierarchy, so it costs more than a cell value lookup or a
@@ -332,7 +339,10 @@ class RolapEvaluatorRoot {
   public final Object getCacheResult( Object key ) {
     Object result = expResultCache.get( key );
     if ( result == null ) {
-      result = tmpExpResultCache.get( key );
+      // PATCH: The temporary results exist only during a dirty pass, skip the lookup when there are none.
+      if ( !tmpExpResultCache.isEmpty() ) {
+        result = tmpExpResultCache.get( key );
+      }
       expResultCacheMissCount++;
     } else {
       expResultCacheHitCount++; // Only count valid results

@@ -797,14 +797,19 @@ public class RolapEvaluator implements Evaluator {
             throw Util.unexpected( root.solveOrderMode );
         }
     }
-    final Calc calc = maxSolveMember.getCompiledExpression( root );
-    // PATCH: Reuse the value of a calculated member whose formula does not depend on all hierarchies.
-    final ExpCacheDescriptor cacheDescriptor = root.getCalculatedMemberCacheDescriptor( maxSolveMember, calc, this );
+    // PATCH: Reuse the value of a calculated member whose formula does not depend on all hierarchies. A compound slicer
+    // tuple, a visual total and other calculations are evaluated for each cell.
     final Object o;
-    if ( cacheDescriptor != null ) {
-      o = getCachedResult( cacheDescriptor, maxSolveMember );
+    if ( maxSolveMember instanceof RolapCalculatedMember ) {
+      final RolapEvaluatorRoot.CalculatedMemberEntry entry =
+          root.getCalculatedMemberEntry( (RolapCalculatedMember) maxSolveMember, this );
+      if ( entry.cacheDescriptor != null ) {
+        o = getCachedResult( entry.cacheDescriptor, maxSolveMember );
+      } else {
+        o = evaluateCalculation( maxSolveMember, entry.calc );
+      }
     } else {
-      o = evaluateCalculation( maxSolveMember, calc );
+      o = evaluateCalculation( maxSolveMember, maxSolveMember.getCompiledExpression( root ) );
     }
     if ( o == Util.nullValue ) {
       return null;
@@ -1035,29 +1040,58 @@ public class RolapEvaluator implements Evaluator {
     // in NON EMPTY mode the result depends on everything, e.g.
     // "NON EMPTY [Customer].[Name].members" may return different results
     // for 1997-01 and 1997-02
-    final List<Object> key;
+    final Object[] parts;
+    int index = 0;
     if ( nonEmpty ) {
-      key = new ArrayList<>( currentMembers.length + ( includeAggregationList ? 2 : 1 ) );
-      key.add( descriptor.getCacheKey() );
-      // noinspection ManualArrayToCollectionCopy
+      parts = new Object[currentMembers.length + ( includeAggregationList ? 2 : 1 )];
+      parts[index++] = descriptor.getCacheKey();
       for ( RolapMember currentMember : currentMembers ) {
-        key.add( currentMember );
+        parts[index++] = currentMember;
       }
     } else {
       final int[] hierarchyOrdinals = descriptor.getDependentHierarchyOrdinals();
-      key = new ArrayList<>( hierarchyOrdinals.length + ( includeAggregationList ? 2 : 1 ) );
-      key.add( descriptor.getCacheKey() );
+      parts = new Object[hierarchyOrdinals.length + ( includeAggregationList ? 2 : 1 )];
+      parts[index++] = descriptor.getCacheKey();
       for ( final int hierarchyOrdinal : hierarchyOrdinals ) {
         final Member member = currentMembers[hierarchyOrdinal];
         assert member != null;
-        key.add( member );
+        parts[index++] = member;
       }
     }
     // See MONDRIAN-2713
     if ( includeAggregationList ) {
-      key.add( aggregationLists );
+      parts[index] = aggregationLists;
     }
-    return key;
+    return new ExpResultCacheKey( parts );
+  }
+
+  // PATCH: Key of the expression result cache which computes its hash once. A list key computed the hash for the
+  // lookup in each cache map and again for the put of a missing result.
+  private static final class ExpResultCacheKey {
+    private final Object[] parts;
+    private final int hash;
+
+    private ExpResultCacheKey( Object[] parts ) {
+      this.parts = parts;
+      this.hash = Arrays.hashCode( parts );
+    }
+
+    @Override
+    public int hashCode() {
+      return hash;
+    }
+
+    @Override
+    public boolean equals( Object other ) {
+      if ( this == other ) {
+        return true;
+      }
+      if ( !( other instanceof ExpResultCacheKey ) ) {
+        return false;
+      }
+      final ExpResultCacheKey that = (ExpResultCacheKey) other;
+      return hash == that.hash && Arrays.equals( parts, that.parts );
+    }
   }
 
   // PATCH: Evaluates the formula of a calculated member in the context which the calculated member sets.
