@@ -149,6 +149,11 @@ describe "Calculated member cache" do
     assert_equal [[%w(F F), %w(M M)], 4], gender_by_marital_status_values(formula)
   end
 
+  it "should evaluate Existing with the dependencies of its set argument" do
+    formula = %q(Count(Existing Filter([Gender].[Gender].Members, [Measures].[Unit Sales] > 66000)))
+    assert_equal [[[0, 1], [1, 1]], 4], gender_by_marital_status_values(formula)
+  end
+
   it "should evaluate a named set current ordinal for each iteration position" do
     result = @olap.execute <<~MDX
       WITH SET [Genders] AS '{[Gender].[F], [Gender].[F], [Gender].[M]}'

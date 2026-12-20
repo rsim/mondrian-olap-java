@@ -410,7 +410,8 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   iteration position of the named set. `ParallelPeriod(<Level>)` depends on
   all hierarchies when the level's hierarchy is not known at compile time
   (e.g. `Levels("...")`), because it then reads the current member of that
-  hierarchy. `PeriodsToDate(<Level>)` does the same.
+  hierarchy. `PeriodsToDate(<Level>)` does the same. `Existing` also depends
+  on the dependencies of its set argument.
 - **`HierarchyDependentFunction`** (new interface, `mondrian.spi`) — a
   user-defined function implements it to declare the hierarchies that its
   result depends on. `UdfResolver` depends on all hierarchies for any other
