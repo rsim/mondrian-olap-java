@@ -301,8 +301,12 @@ statement hygiene, not a cache flush, and shared segments survive it.
   (`RolapEvaluatorRoot#getCompiled`, expressions compiled outside the normal
   query-compile path), and — on `RolapResult.RolapResultEvaluatorRoot` — one
   `RolapNamedSetEvaluator` per WITH SET, so a named set is evaluated once per
-  execution. All of these live and die with a single `RolapResult`; they are
-  never shared and never need flushing.
+  execution. With `mondrian.expCache.calculatedMembers.enable`, the
+  expression result cache also holds the values of calculated members whose
+  formula does not depend on all hierarchies
+  (`RolapEvaluatorRoot#getCalculatedMemberCacheDescriptor`). All of these
+  live and die with a single `RolapResult`; they are never shared and never
+  need flushing.
 
 ## 7. Property reference
 
@@ -318,6 +322,7 @@ Engine-wide properties (`MondrianProperties`, settable in
 | `SegmentCacheManagerNumberSqlThreads` | `mondrian.rolap.maxSqlThreads` | `100` | Size of the `sqlExecutor` pool that runs segment-populating SQL; exceeding it fails the query rather than queueing. |
 | `SegmentCacheManagerNumberCacheThreads` | `mondrian.rolap.maxCacheThreads` | `100` | Size of the `cacheExecutor` pool for external-cache I/O. |
 | `EnableRolapCubeMemberCache` | `mondrian.rolap.EnableRolapCubeMemberCache` | `true` | Must be set to `false` before member edit commands (`CacheControl#execute`) are allowed. |
+| `EnableCalculatedMemberCache` (fork PATCH) | `mondrian.expCache.calculatedMembers.enable` | `false` | Caches calculated member values within a query when the formula does not depend on all hierarchies. Used only when `mondrian.expCache.enable` is true. |
 
 Per-connection properties (connect string, `RolapConnectionProperties`):
 

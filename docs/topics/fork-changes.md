@@ -381,6 +381,46 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   checks that it implements the formatter interface before it calls the
   constructor.
 
+### 1.12 Calculation performance
+
+- **AND and OR short-circuit** — `BuiltinFunTable` evaluates the second
+  operand only when the first one does not decide the result. Upstream
+  evaluated both operands whenever the evaluator evaluated axes, which
+  `RolapResult#executeStripe` sets for every cell. Both operands are still
+  evaluated during a dirty pass (`isEvalAxes() && isDirty()`), so that the
+  cell requests of the second operand are collected.
+- **Cell lookup** — `RolapStar#getCellFromCache` first checks the segment of
+  the last found cell, which the thread-local `Bar` keeps in a soft
+  reference. `Segment#matchesSimpleRequest` matches a cell request without
+  compound predicates without creating an `AggregationKey`.
+- **Base cube key column** — `RolapCubeLevel#getBaseStarKeyColumn` keeps the
+  column of the last base cube in one immutable holder, so a virtual cube
+  does not look it up for each context member.
+- **Property lookup** — `Property#lookup` with a case-sensitive match looks
+  up names and synonyms in one map (names take precedence).
+  `RolapMemberBase#getName` reads the name from the property map, and
+  `RolapCubeMember#getPropertyValue` passes the looked up property to
+  `RolapMemberBase`, when the member class does not override
+  `getPropertyValue` (`RolapMemberBase#hasBasePropertyValues`).
+- **Dependency fixes** — `NamedSet.Current`, `NamedSet.CurrentOrdinal` and
+  `AS` depend on all hierarchies, because their result depends on the
+  iteration position of the named set. `ParallelPeriod(<Level>)` depends on
+  all hierarchies when the level's hierarchy is not known at compile time
+  (e.g. `Levels("...")`), because it then reads the current member of that
+  hierarchy.
+- **`HierarchyDependentFunction`** (new interface, `mondrian.spi`) — a
+  user-defined function implements it to declare the hierarchies that its
+  result depends on. `UdfResolver` depends on all hierarchies for any other
+  UDF, as upstream did.
+- **Calculated member cache** — with
+  `mondrian.expCache.calculatedMembers.enable` (default false) and
+  `mondrian.expCache.enable`, `RolapEvaluator#evaluateCurrent` caches the
+  value of a calculated member whose formula does not depend on the current
+  members of all hierarchies other than its own
+  (`RolapEvaluatorRoot#getCalculatedMemberCacheDescriptor`). The key is built
+  before the calculated member sets its context, so a cache hit does not
+  change the context. The cache lives for one query, as the expression cache.
+
 ## 2. Concurrency hardening
 
 Changes that replace upstream's coarse synchronization so many connections /

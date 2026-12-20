@@ -200,7 +200,9 @@ hierarchies they control (`anyDependsButFirst`). Accuracy matters in both
 directions: claiming too much shrinks expression-cache hit rates (the
 `ExpCacheDescriptor` key grows) and defeats `simplifyEvaluator`; claiming too
 little returns stale cached values for the wrong context — which is exactly
-what the dependency-testing compiler exists to catch.
+what the dependency-testing compiler exists to catch. A user-defined
+function depends on all hierarchies unless it implements
+`mondrian.spi.HierarchyDependentFunction` (fork PATCH).
 
 ## How a `FunDef` becomes a `Calc`
 
