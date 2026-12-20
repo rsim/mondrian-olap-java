@@ -282,6 +282,17 @@ public class Segment {
         aggregationKey );
   }
 
+  // PATCH: Matches a cell request without compound predicates as matches does, without creating an AggregationKey.
+  // Returns false for a cell request with compound predicates, then the caller uses matches.
+  public boolean matchesSimpleRequest( CellRequest request ) {
+    final Map<BitKey, StarPredicate> requestCompoundPredicateMap = request.getCompoundPredicateMap();
+    return this.measure == request.getMeasure()
+        && ( requestCompoundPredicateMap == null || requestCompoundPredicateMap.isEmpty() )
+        && compoundPredicateList != null && compoundPredicateList.isEmpty()
+        && constrainedColumnsBitKey.equals( request.getConstrainedColumnsBitKey() )
+        && star.equals( request.getMeasure().getStar() );
+  }
+
   private boolean matchesInternal( AggregationKey aggKey ) {
     return constrainedColumnsBitKey.equals( aggKey.getConstrainedColumnsBitKey() ) && star.equals( aggKey.getStar() )
         && AggregationKey.equal( compoundPredicateList, aggKey.compoundPredicateList );
