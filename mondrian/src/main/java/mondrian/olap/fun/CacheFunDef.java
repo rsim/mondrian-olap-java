@@ -62,6 +62,13 @@ public class CacheFunDef extends FunDefBase {
 
     public Calc compileCall(ResolvedFunCall call, ExpCompiler compiler) {
         final Exp exp = call.getArg(0);
+        // PATCH: A function such as Filter removes the hierarchies of its set
+        // from the dependencies of its condition, also the dependency on all
+        // hierarchies which stands for the position of a named set. Then the
+        // cache key has no member which differs between the positions.
+        if (usesNamedSetPosition(exp)) {
+            return compiler.compile(exp);
+        }
         // PATCH: Identical expressions share the results, see cacheKey.
         final ExpCacheDescriptor cacheDescriptor =
                 new ExpCacheDescriptor(exp, compiler, cacheKey(exp, compiler));

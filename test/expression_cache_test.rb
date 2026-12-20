@@ -70,6 +70,19 @@ describe "Expression cache" do
     assert_equal 21, result.values.first
   end
 
+  # Filter sets the Gender member of its set, so only the position distinguishes the evaluations of its set argument.
+  %w(CurrentOrdinal\ =\ 1 Current.Name\ =\ "M").each do |condition|
+    it "should evaluate a filter with the named set #{condition[/\A\w+/]} in each iteration position" do
+      result = @olap.execute <<~MDX
+        WITH SET [Genders] AS '{[Gender].[F], [Gender].[M]}'
+        MEMBER [Measures].[Count] AS 'Sum([Genders], Count(Filter({[Gender].[F]}, [Genders].#{condition})))'
+        SELECT {[Measures].[Count]} ON COLUMNS
+        FROM [Sales]
+      MDX
+      assert_equal 1, result.values.first
+    end
+  end
+
   it "should evaluate set aliases with the same name in two formulas separately" do
     result = @olap.execute <<~MDX
       WITH MEMBER [Measures].[Female] AS 'Count(Filter({[Gender].[F]} AS g, Sum([g], [Measures].[Unit Sales]) > 133000))'
