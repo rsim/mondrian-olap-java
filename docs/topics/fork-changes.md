@@ -433,9 +433,13 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
 - **Shared `Cache()` results** — `CacheFunDef` identifies its expression by
   the cube and the MDX text (`ExpCacheDescriptor#getCacheKey`), so identical
   expressions share the cached result, for example the set of
-  `Sum(Filter(...)) / Count(Filter(...))`. An expression with the
-  `CurrentOrdinal` of a named set keeps the expression object as its key,
-  because the cache key does not have the iteration position.
+  `Sum(Filter(...)) / Count(Filter(...))`. Two kinds of expressions keep
+  the expression object as their key. An expression with the
+  `CurrentOrdinal` of a named set, also in the formula of a calculated
+  member which it names, has another value in each iteration position,
+  which the cache key does not have. A set alias (`{...} AS name`) is
+  named only by its name in the MDX text, and two formulas can define an
+  alias with the same name for other sets.
 - **Cached `Descendants`** — `DescendantsFunDef` of a member caches its
   result within the query with the same key as `Cache()`, so
   `Filter(Descendants([Issue].CurrentHierarchyMember, [Issue].[Issue]), ...)`

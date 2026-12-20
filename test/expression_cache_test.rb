@@ -56,4 +56,27 @@ describe "Expression cache" do
     MDX
     assert_equal 21, result.values.first
   end
+
+  it "should evaluate an identical set expression with the current ordinal in a calculated member in each aggregate" do
+    result = @olap.execute <<~MDX
+      WITH SET [Genders] AS '{[Gender].[F], [Gender].[F]}'
+      MEMBER [Measures].[Ordinal] AS '[Genders].CurrentOrdinal'
+      MEMBER [Measures].[Counts] AS 'Sum([Genders], IIF([Measures].[Ordinal] = 0,
+        Count(Head([Genders], [Measures].[Ordinal] + 1)),
+        10 * Count(Head([Genders], [Measures].[Ordinal] + 1))))'
+      SELECT {[Measures].[Counts]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    assert_equal 21, result.values.first
+  end
+
+  it "should evaluate set aliases with the same name in two formulas separately" do
+    result = @olap.execute <<~MDX
+      WITH MEMBER [Measures].[Female] AS 'Count(Filter({[Gender].[F]} AS g, Sum([g], [Measures].[Unit Sales]) > 133000))'
+      MEMBER [Measures].[Male] AS 'Count(Filter({[Gender].[M]} AS g, Sum([g], [Measures].[Unit Sales]) > 133000))'
+      SELECT {[Measures].[Female], [Measures].[Male]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    assert_equal [0, 1], result.values
+  end
 end

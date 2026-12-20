@@ -13,6 +13,8 @@ import mondrian.calc.*;
 import mondrian.calc.impl.GenericCalc;
 import mondrian.calc.impl.GenericIterCalc;
 import mondrian.mdx.MdxVisitorImpl;
+import mondrian.mdx.MemberExpr;
+import mondrian.mdx.NamedSetExpr;
 import mondrian.mdx.ResolvedFunCall;
 import mondrian.olap.*;
 import mondrian.olap.type.SetType;
@@ -20,7 +22,9 @@ import mondrian.olap.type.Type;
 
 import java.io.PrintWriter;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Definition of the <code>Cache</code> system function, which is smart enough
@@ -93,24 +97,60 @@ public class CacheFunDef extends FunDefBase {
 
     // PATCH: Identical expressions of one cube share the cached results, for
     // example the set of Sum(Filter(...)) / Count(Filter(...)). The MDX text
-    // identifies an expression, unless it uses the CurrentOrdinal of a named
-    // set. The iteration of a named set sets the current members to its
-    // current tuple, which the cache key has, but not its position.
+    // identifies an expression, with two exceptions:
+    // - The iteration of a named set sets the current members to its current
+    //   tuple, which the cache key has, but not its position. An expression
+    //   which uses the CurrentOrdinal of a named set has another value in
+    //   each position.
+    // - The MDX text names a set alias ({...} AS name) by its name, and two
+    //   formulas can define an alias with the same name for other sets.
     static Object cacheKey(Exp exp, ExpCompiler compiler) {
-        if (usesNamedSetCurrentOrdinal(exp)) {
+        if (usesNamedSetCurrentOrdinal(exp) || usesSetAlias(exp)) {
             return exp;
         }
         return Arrays.asList(
             compiler.getEvaluator().getCube(), Util.unparse(exp));
     }
 
+    // The function follows the formulas of the calculated members which the
+    // expression names. It does not find a calculated member which the
+    // expression reaches only through the current member of a hierarchy or
+    // through StrToMember.
     static boolean usesNamedSetCurrentOrdinal(Exp exp) {
         final boolean[] found = {false};
+        final Set<Member> visitedMembers = new HashSet<Member>();
         exp.accept(
             new MdxVisitorImpl() {
                 public Object visit(ResolvedFunCall call) {
                     if (call.getFunDef()
                         instanceof NamedSetCurrentOrdinalFunDef)
+                    {
+                        found[0] = true;
+                    }
+                    return null;
+                }
+
+                public Object visit(MemberExpr memberExpr) {
+                    final Member member = memberExpr.getMember();
+                    if (member.isCalculated()
+                        && member.getExpression() != null
+                        && visitedMembers.add(member))
+                    {
+                        member.getExpression().accept(this);
+                    }
+                    return null;
+                }
+            });
+        return found[0];
+    }
+
+    private static boolean usesSetAlias(Exp exp) {
+        final boolean[] found = {false};
+        exp.accept(
+            new MdxVisitorImpl() {
+                public Object visit(NamedSetExpr namedSetExpr) {
+                    if (namedSetExpr.getNamedSet()
+                        instanceof Query.ScopedNamedSet)
                     {
                         found[0] = true;
                     }
