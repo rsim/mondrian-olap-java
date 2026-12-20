@@ -177,9 +177,6 @@ public class CacheFunDef extends FunDefBase {
         }
 
         public Object visit(NamedSetExpr namedSetExpr) {
-            // NamedSetExpr visits the definition of its named set unless this
-            // method turns it off. The finder follows the definition itself.
-            turnOffVisitChildren();
             final NamedSet namedSet = namedSetExpr.getNamedSet();
             if (includeSetAliases
                 && namedSet instanceof Query.ScopedNamedSet)
@@ -190,6 +187,11 @@ public class CacheFunDef extends FunDefBase {
                 namedObjects.add(namedSet);
             }
             follow(namedSet, namedSet.getExp());
+            // NamedSetExpr visits the definition of its named set unless this
+            // method turns it off. The finder follows the definition itself.
+            // The visits in follow reset the flag, so it is turned off after
+            // them.
+            turnOffVisitChildren();
             return null;
         }
 
