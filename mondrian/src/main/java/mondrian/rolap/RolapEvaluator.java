@@ -797,8 +797,9 @@ public class RolapEvaluator implements Evaluator {
             throw Util.unexpected( root.solveOrderMode );
         }
     }
-    // PATCH: Reuse the value of a calculated member whose formula does not depend on all hierarchies. A compound slicer
-    // tuple, a visual total and other calculations are evaluated for each cell.
+    // PATCH: Reuse the value of a calculated measure whose formula does not depend on all hierarchies. RolapCubeHierarchy
+    // wraps the calculated members of other hierarchies in a RolapCubeMember. These, a compound slicer tuple, a visual
+    // total and other calculations are evaluated for each cell.
     final Object o;
     if ( maxSolveMember instanceof RolapCalculatedMember ) {
       final RolapEvaluatorRoot.CalculatedMemberEntry entry =

@@ -419,8 +419,8 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
 - **Calculated member cache** — with
   `mondrian.expCache.calculatedMembers.enable` (default false) and
   `mondrian.expCache.enable`, `RolapEvaluator#evaluateCurrent` caches the
-  value of a calculated member whose formula does not depend on the current
-  members of all hierarchies other than its own
+  value of a calculated measure whose formula does not depend on the current
+  members of all hierarchies other than Measures
   (`RolapEvaluatorRoot#getCalculatedMemberEntry`). The key is built
   before the calculated member sets its context, so a cache hit does not
   change the context. The cache lives for one query, as the expression cache.
