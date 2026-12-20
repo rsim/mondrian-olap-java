@@ -202,20 +202,26 @@ describe "Calculated member cache" do
       @foodmart_olap.close
     end
 
-    def values_without_and_with_cache(select)
+    # Returns the values and the number of formula evaluations without and with the cache. Each query starts without
+    # loaded cells, so that both queries have the same evaluation passes.
+    def results_without_and_with_cache(select)
       [false, true].map do |enabled|
         @properties.EnableCalculatedMemberCache.set(enabled)
-        @foodmart_olap.execute(<<~MDX).values
+        @foodmart_olap.raw_cache_control.flushSchemaCache
+        result = @foodmart_olap.execute(<<~MDX, profiling: true)
           WITH MEMBER [Measures].[m] AS '([Measures].[Unit Sales], [Marital Status].[M]) + 0'
           #{select}
         MDX
+        [result.values, result.profiling_timing_string[/\[Measures\]\.\[m\] invoked (\d+) times/, 1].to_i]
       end
     end
 
     def assert_same_values_with_cache(select)
-      without_cache, with_cache = values_without_and_with_cache(select)
+      (without_cache, evaluations_without_cache), (with_cache, evaluations_with_cache) =
+        results_without_and_with_cache(select)
       refute_empty without_cache.flatten.compact
       assert_equal without_cache, with_cache
+      assert_operator evaluations_with_cache, :<, evaluations_without_cache
     end
 
     it "should return the same values with a compound slicer" do
