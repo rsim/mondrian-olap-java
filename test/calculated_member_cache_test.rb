@@ -9,6 +9,7 @@ require_relative "test_helper"
 # The profiling timing counts the evaluations of the calculated member formula.
 describe "Calculated member cache" do
   before(:all) do
+    declared_member_name_class = declared_member_name_class_name
     schema = define_schema do
       cube 'Sales' do
         table 'sales_fact_1997'
@@ -36,6 +37,8 @@ describe "Calculated member cache" do
           end
         end
       end
+      # Mondrian adds the dependencies of the arguments to the dependencies which the function declares.
+      user_defined_function 'DeclaredMemberName', class_name: declared_member_name_class
     end
     @olap = Mondrian::OLAP::Connection.create(CONNECTION_PARAMS.except(:catalog).merge(schema: schema))
     @properties = Java::mondrian.olap.MondrianProperties.instance
@@ -45,6 +48,39 @@ describe "Calculated member cache" do
   after(:all) do
     @properties.EnableCalculatedMemberCache.set(@cache_enabled_before)
     @olap.close
+  end
+
+  # Returns the Java class name of a DeclaredMemberName(member) function which declares no hierarchy dependencies.
+  # The Ruby UDF of the schema definition cannot implement a second interface, because the Java class which
+  # become_java! generates for it then has no methods of the UserDefinedFunction interface.
+  def declared_member_name_class_name
+    class_loader = JRuby.runtime.jruby_class_loader
+    type_array_class = java.lang.Class.forName('[Lmondrian.olap.type.Type;', true, class_loader)
+    argument_array_class = java.lang.Class.forName('[Lmondrian.spi.UserDefinedFunction$Argument;', true, class_loader)
+    string_array_class = java.lang.Class.forName('[Ljava.lang.String;', true, class_loader)
+    expression_array_class = java.lang.Class.forName('[Lmondrian.olap.Exp;', true, class_loader)
+    udf_class = Class.new do
+      include Java::mondrian.spi.UserDefinedFunction
+      include Java::mondrian.spi.HierarchyDependentFunction
+
+      def getName = 'DeclaredMemberName'
+      add_method_signature 'getName', [java.lang.String]
+      def getDescription = getName
+      add_method_signature 'getDescription', [java.lang.String]
+      def getSyntax = Java::mondrian.olap.Syntax::Function
+      add_method_signature 'getSyntax', [Java::mondrian.olap.Syntax]
+      def getParameterTypes = [Java::mondrian.olap.type.MemberType::Unknown].to_java(Java::mondrian.olap.type.Type)
+      add_method_signature 'getParameterTypes', [type_array_class]
+      def getReturnType(_parameter_types) = Java::mondrian.olap.type.StringType.new
+      add_method_signature 'getReturnType', [Java::mondrian.olap.type.Type, type_array_class]
+      def getReservedWords = nil
+      add_method_signature 'getReservedWords', [string_array_class]
+      def execute(evaluator, arguments) = arguments[0].evaluate(evaluator).getName
+      add_method_signature 'execute', [java.lang.Object, Java::mondrian.olap.Evaluator, argument_array_class]
+      def dependsOn(_hierarchy, _arguments) = false
+      add_method_signature 'dependsOn', [java.lang.Boolean::TYPE, Java::mondrian.olap.Hierarchy, expression_array_class]
+    end
+    udf_class.become_java!(false).getName
   end
 
   before do
@@ -83,6 +119,10 @@ describe "Calculated member cache" do
 
   it "should evaluate a formula for each cell when a function does not declare its dependencies" do
     assert_equal [[%w(F F), %w(M M)], 4], gender_by_marital_status_values("MemberName([Gender].CurrentMember)")
+  end
+
+  it "should evaluate a function which declares its dependencies once for each member of its argument hierarchies" do
+    assert_equal [[%w(F F), %w(M M)], 2], gender_by_marital_status_values("DeclaredMemberName([Gender].CurrentMember)")
   end
 
   it "should evaluate a formula with a cell value for each cell" do
