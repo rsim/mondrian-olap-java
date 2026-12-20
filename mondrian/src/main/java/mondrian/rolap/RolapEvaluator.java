@@ -1038,7 +1038,7 @@ public class RolapEvaluator implements Evaluator {
     final List<Object> key;
     if ( nonEmpty ) {
       key = new ArrayList<>( currentMembers.length + ( includeAggregationList ? 2 : 1 ) );
-      key.add( descriptor.getExp() );
+      key.add( descriptor.getCacheKey() );
       // noinspection ManualArrayToCollectionCopy
       for ( RolapMember currentMember : currentMembers ) {
         key.add( currentMember );
@@ -1046,7 +1046,7 @@ public class RolapEvaluator implements Evaluator {
     } else {
       final int[] hierarchyOrdinals = descriptor.getDependentHierarchyOrdinals();
       key = new ArrayList<>( hierarchyOrdinals.length + ( includeAggregationList ? 2 : 1 ) );
-      key.add( descriptor.getExp() );
+      key.add( descriptor.getCacheKey() );
       for ( final int hierarchyOrdinal : hierarchyOrdinals ) {
         final Member member = currentMembers[hierarchyOrdinal];
         assert member != null;

@@ -1,0 +1,59 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+# Mondrian caches the set argument of Sum, Count and other aggregate functions within a query. The cache shares
+# the result of identical set expressions. The profiling timing counts the evaluations of a calculated member.
+describe "Expression cache" do
+  before(:all) do
+    @properties = Java::mondrian.olap.MondrianProperties.instance
+    @native_filter_before = @properties.EnableNativeFilter.get
+    # A native filter evaluates the condition in SQL, then the profiling timing does not count the evaluations.
+    # The connection reads the property when it is created.
+    @properties.EnableNativeFilter.set(false)
+    create_olap_connection
+  end
+
+  after(:all) do
+    @properties.EnableNativeFilter.set(@native_filter_before)
+    @olap.close
+  end
+
+  CITIES_WITH_SALES = "Filter([Customers].[City].Members, [Measures].[Has Sales] = 1)"
+
+  # The profiling timing counts an evaluation also in the first pass when the cells which it reads are already loaded,
+  # for example by another test. Each query starts without loaded cells, so that the counts can be compared.
+  def value_and_condition_evaluations(formula)
+    cube = @olap.cube('Sales').raw_cube.unwrap(Java::MondrianOlap::Cube.java_class)
+    @olap.raw_cache_control.flush(@olap.raw_cache_control.create_measures_region(cube))
+    result = @olap.execute(<<~MDX, profiling: true)
+      WITH MEMBER [Measures].[Has Sales] AS 'IIF([Measures].[Unit Sales] > 1000, 1, 0)'
+      MEMBER [Measures].[m] AS '#{formula}'
+      SELECT {[Measures].[m]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    [result.values.first, result.profiling_timing_string[/\[Measures\]\.\[Has Sales\] invoked (\d+) times/, 1].to_i]
+  end
+
+  it "should evaluate identical set expressions of a formula once" do
+    average, evaluations =
+      value_and_condition_evaluations("Sum(#{CITIES_WITH_SALES}, [Measures].[Unit Sales]) / Count(#{CITIES_WITH_SALES})")
+    expected_average, expected_evaluations =
+      value_and_condition_evaluations("Avg(#{CITIES_WITH_SALES}, [Measures].[Unit Sales])")
+    assert_equal [expected_average, expected_evaluations], [average, evaluations]
+  end
+
+  # Both Count calls have the same set expression. The set has the same member twice, so the context of the two
+  # evaluations differs only in the iteration position.
+  it "should evaluate an identical set expression with the current ordinal of a named set in each aggregate" do
+    result = @olap.execute <<~MDX
+      WITH SET [Genders] AS '{[Gender].[F], [Gender].[F]}'
+      MEMBER [Measures].[Counts] AS 'Sum([Genders], IIF([Genders].CurrentOrdinal = 0,
+        Count(Head([Genders], [Genders].CurrentOrdinal + 1)),
+        10 * Count(Head([Genders], [Genders].CurrentOrdinal + 1))))'
+      SELECT {[Measures].[Counts]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    assert_equal 21, result.values.first
+  end
+end

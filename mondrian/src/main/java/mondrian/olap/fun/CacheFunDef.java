@@ -12,12 +12,14 @@ package mondrian.olap.fun;
 import mondrian.calc.*;
 import mondrian.calc.impl.GenericCalc;
 import mondrian.calc.impl.GenericIterCalc;
+import mondrian.mdx.MdxVisitorImpl;
 import mondrian.mdx.ResolvedFunCall;
 import mondrian.olap.*;
 import mondrian.olap.type.SetType;
 import mondrian.olap.type.Type;
 
 import java.io.PrintWriter;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -56,7 +58,7 @@ public class CacheFunDef extends FunDefBase {
     public Calc compileCall(ResolvedFunCall call, ExpCompiler compiler) {
         final Exp exp = call.getArg(0);
         final ExpCacheDescriptor cacheDescriptor =
-                new ExpCacheDescriptor(exp, compiler);
+                new ExpCacheDescriptor(exp, compiler, cacheKey(exp, compiler));
         if (call.getType() instanceof SetType) {
             return new GenericIterCalc(call) {
                 public Object evaluate(Evaluator evaluator) {
@@ -87,6 +89,35 @@ public class CacheFunDef extends FunDefBase {
                 }
             };
         }
+    }
+
+    // PATCH: Identical expressions of one cube share the cached results, for
+    // example the set of Sum(Filter(...)) / Count(Filter(...)). The MDX text
+    // identifies an expression, unless it uses the CurrentOrdinal of a named
+    // set. The iteration of a named set sets the current members to its
+    // current tuple, which the cache key has, but not its position.
+    private static Object cacheKey(Exp exp, ExpCompiler compiler) {
+        if (usesNamedSetCurrentOrdinal(exp)) {
+            return exp;
+        }
+        return Arrays.asList(
+            compiler.getEvaluator().getCube(), Util.unparse(exp));
+    }
+
+    private static boolean usesNamedSetCurrentOrdinal(Exp exp) {
+        final boolean[] found = {false};
+        exp.accept(
+            new MdxVisitorImpl() {
+                public Object visit(ResolvedFunCall call) {
+                    if (call.getFunDef()
+                        instanceof NamedSetCurrentOrdinalFunDef)
+                    {
+                        found[0] = true;
+                    }
+                    return null;
+                }
+            });
+        return found[0];
     }
 
     public static class CacheFunResolver extends ResolverBase {

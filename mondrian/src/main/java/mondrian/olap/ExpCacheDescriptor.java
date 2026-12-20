@@ -28,6 +28,8 @@ public class ExpCacheDescriptor {
     private final Exp exp;
     private int[] dependentHierarchyOrdinals;
     private final Calc calc;
+    // PATCH: Identifies the results of the expression in the cache key, see getCacheKey.
+    private final Object cacheKey;
 
     /**
      * Creates a descriptor with a given compiled expression.
@@ -39,6 +41,7 @@ public class ExpCacheDescriptor {
     public ExpCacheDescriptor(Exp exp, Calc calc, Evaluator evaluator) {
         this.calc = calc;
         this.exp = exp;
+        this.cacheKey = exp;
         computeDepends(calc, evaluator);
     }
 
@@ -59,7 +62,19 @@ public class ExpCacheDescriptor {
      * @param compiler Compiler
      */
     public ExpCacheDescriptor(Exp exp, ExpCompiler compiler) {
+        this(exp, compiler, exp);
+    }
+
+    /**
+     * Creates a descriptor whose results are identified by a given key.
+     *
+     * @param exp Expression
+     * @param compiler Compiler
+     * @param cacheKey Key of the results, see {@link #getCacheKey()}
+     */
+    public ExpCacheDescriptor(Exp exp, ExpCompiler compiler, Object cacheKey) {
         this.exp = exp;
+        this.cacheKey = cacheKey;
 
         // Compile expression.
         Calc calc = compiler.compile(exp);
@@ -90,6 +105,14 @@ public class ExpCacheDescriptor {
 
     public Exp getExp() {
         return exp;
+    }
+
+    /**
+     * Returns the object which identifies the results of the expression in
+     * the cache key. Descriptors with equal keys share the cached results.
+     */
+    public Object getCacheKey() {
+        return cacheKey;
     }
 
     public Calc getCalc() {
