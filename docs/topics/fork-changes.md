@@ -417,12 +417,19 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   `mondrian.expCache.enable`, `RolapEvaluator#evaluateCurrent` caches the
   value of a calculated member whose formula does not depend on the current
   members of all hierarchies other than its own
-  (`RolapEvaluatorRoot#getCalculatedMemberCacheDescriptor`). The key is built
+  (`RolapEvaluatorRoot#getCalculatedMemberEntry`). The key is built
   before the calculated member sets its context, so a cache hit does not
   change the context. The cache lives for one query, as the expression cache.
   A formula which is only a cell value or a constant (`MemberValueCalc`,
   `TupleValueCalc` and similar) is not cached, because its cache key costs
-  more than the cell lookup.
+  more than the cell lookup. Only a `RolapCalculatedMember` is cached: one
+  identity map holds its compiled formula and cache descriptor, which
+  replaces the lookup of the compiled formula by `CompiledExpKey`. A visual
+  total can change its expression, so it is not in this map.
+- **Expression result cache key** — `RolapEvaluator#getExpResultCacheKey`
+  returns an `ExpResultCacheKey`, which computes its hash once instead of
+  for each map lookup and the put, and `RolapEvaluatorRoot#getCacheResult`
+  skips the temporary results map when it is empty.
 - **Shared `Cache()` results** — `CacheFunDef` identifies its expression by
   the cube and the MDX text (`ExpCacheDescriptor#getCacheKey`), so identical
   expressions share the cached result, for example the set of
@@ -439,6 +446,9 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   or the last sibling, and finds the member by identity before `equals`.
   `PrevMember` and `NextMember` of a day read the days of its month, not also
   the months, quarters and years.
+- **Role trace messages** — `RoleImpl` builds its `LOGGER.trace` messages
+  only when trace logging is enabled. `getAccess` is called for each
+  evaluation of a `DefaultMember`.
 
 ## 2. Concurrency hardening
 

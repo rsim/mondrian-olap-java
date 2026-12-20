@@ -304,7 +304,7 @@ statement hygiene, not a cache flush, and shared segments survive it.
   execution. With `mondrian.expCache.calculatedMembers.enable`, the
   expression result cache also holds the values of calculated members whose
   formula does not depend on all hierarchies
-  (`RolapEvaluatorRoot#getCalculatedMemberCacheDescriptor`). All of these
+  (`RolapEvaluatorRoot#getCalculatedMemberEntry`). All of these
   live and die with a single `RolapResult`; they are never shared and never
   need flushing.
 
