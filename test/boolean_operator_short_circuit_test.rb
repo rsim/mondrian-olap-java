@@ -9,7 +9,7 @@ require_relative "test_helper"
 # cells are loaded, AND and OR short-circuit.
 describe "AND and OR operator short-circuit" do
   # Counts the calls of the CountedValue function.
-  module CountedValueCalls
+  module ShortCircuitTestCountedValueCalls
     @count = 0
 
     class << self
@@ -35,7 +35,7 @@ describe "AND and OR operator short-circuit" do
           parameters :numeric
           returns :numeric
           def call(value)
-            CountedValueCalls.count += 1
+            ShortCircuitTestCountedValueCalls.count += 1
             value
           end
         end
@@ -59,8 +59,8 @@ describe "AND and OR operator short-circuit" do
   def counted_gender_values(formula)
     # The first execution loads the cells, the second execution reads them from the cache.
     gender_values(formula)
-    CountedValueCalls.count = 0
-    [gender_values(formula), CountedValueCalls.count]
+    ShortCircuitTestCountedValueCalls.count = 0
+    [gender_values(formula), ShortCircuitTestCountedValueCalls.count]
   end
 
   it "should not evaluate the second AND operand when the first is false and the cells are cached" do
@@ -86,8 +86,8 @@ describe "AND and OR operator short-circuit" do
   it "should load the cells of both AND operands in the first evaluation pass" do
     @olap.flush_schema_cache
     formula = "IIf([Measures].[Unit Sales] < 0 AND CountedValue([Measures].[Store Sales]) > 0, 1, 0)"
-    CountedValueCalls.count = 0
+    ShortCircuitTestCountedValueCalls.count = 0
     assert_equal [0, 0], gender_values(formula)
-    assert_equal 2, CountedValueCalls.count
+    assert_equal 2, ShortCircuitTestCountedValueCalls.count
   end
 end

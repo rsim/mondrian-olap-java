@@ -19,7 +19,7 @@ describe "Expression cache" do
     @olap.close
   end
 
-  CITIES_WITH_SALES = "Filter([Customers].[City].Members, [Measures].[Has Sales] = 1)"
+  let(:cities_with_sales) { "Filter([Customers].[City].Members, [Measures].[Has Sales] = 1)" }
 
   # The profiling timing counts an evaluation also in the first pass when the cells which it reads are already loaded,
   # for example by another test. Each query starts without loaded cells, so that the counts can be compared.
@@ -37,9 +37,9 @@ describe "Expression cache" do
 
   it "should evaluate identical set expressions of a formula once" do
     average, evaluations =
-      value_and_condition_evaluations("Sum(#{CITIES_WITH_SALES}, [Measures].[Unit Sales]) / Count(#{CITIES_WITH_SALES})")
+      value_and_condition_evaluations("Sum(#{cities_with_sales}, [Measures].[Unit Sales]) / Count(#{cities_with_sales})")
     expected_average, expected_evaluations =
-      value_and_condition_evaluations("Avg(#{CITIES_WITH_SALES}, [Measures].[Unit Sales])")
+      value_and_condition_evaluations("Avg(#{cities_with_sales}, [Measures].[Unit Sales])")
     assert_equal [expected_average, expected_evaluations], [average, evaluations]
   end
 
