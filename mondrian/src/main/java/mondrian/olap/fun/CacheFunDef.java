@@ -99,11 +99,12 @@ public class CacheFunDef extends FunDefBase {
 
     // PATCH: Identical expressions of one cube share the cached results, for
     // example the set of Sum(Filter(...)) / Count(Filter(...)). The MDX text
-    // and the calculated members and named sets which it names identify an
-    // expression, unless it uses the position of a named set or a set alias,
-    // see usesNamedSetPositionOrSetAlias. A query calculated member can
-    // redefine a cube calculated member with the same name, so the text alone
-    // does not identify them.
+    // and the members and named sets which it names identify an expression,
+    // unless it uses the position of a named set or a set alias, see
+    // usesNamedSetPositionOrSetAlias. The text alone does not identify the
+    // members: a query calculated member can redefine a cube calculated
+    // member with the same name, and members with the same name under one
+    // parent, which a key such as &[123] names, have the same unique name.
     static Object cacheKey(Exp exp, ExpCompiler compiler) {
         final NamedSetStateFinder finder = new NamedSetStateFinder(exp, true);
         if (finder.found) {
@@ -140,7 +141,7 @@ public class CacheFunDef extends FunDefBase {
     // definitions of the named sets which the expression names, each once.
     // It does not find a calculated member which the expression reaches only
     // through the current member of a hierarchy or through StrToMember.
-    // It collects the calculated members and named sets which the expression
+    // It collects the members and named sets which the expression
     // itself names, not those of the formulas and definitions which it
     // follows.
     private static class NamedSetStateFinder extends MdxVisitorImpl {
@@ -187,10 +188,10 @@ public class CacheFunDef extends FunDefBase {
 
         public Object visit(MemberExpr memberExpr) {
             final Member member = memberExpr.getMember();
+            if (followDepth == 0) {
+                namedObjects.add(member);
+            }
             if (member.isCalculated()) {
-                if (followDepth == 0) {
-                    namedObjects.add(member);
-                }
                 follow(member, member.getExpression());
             }
             return null;
@@ -211,8 +212,8 @@ public class CacheFunDef extends FunDefBase {
         }
     }
 
-    // A list of objects which are equal only to the same objects. Two
-    // calculated members or named sets with the same name are equal by name.
+    // A list of objects which are equal only to the same objects. Two members
+    // or named sets with the same unique name are equal by name.
     private static final class IdentityKey {
         private final Object[] objects;
         private final int hash;

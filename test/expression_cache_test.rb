@@ -116,4 +116,37 @@ describe "Expression cache" do
       assert_equal [2, 0], result.values
     end
   end
+
+  describe "with members which have the same name under one parent" do
+    before(:all) do
+      schema = define_schema do
+        cube 'Sales' do
+          table 'sales_fact_1997'
+          dimension 'Customer', foreign_key: 'customer_id' do
+            hierarchy has_all: true, all_member_name: 'All Customers', primary_key: 'customer_id' do
+              table 'customer'
+              level 'Customer', column: 'customer_id', name_column: 'gender', unique_members: true
+            end
+          end
+          measure 'Unit Sales', column: 'unit_sales', aggregator: 'sum'
+        end
+      end
+      @schema_olap = Mondrian::OLAP::Connection.create(CONNECTION_PARAMS.except(:catalog).merge(schema: schema))
+    end
+
+    after(:all) do
+      @schema_olap.close
+    end
+
+    # The customers 3 and 6 are named F, so both formulas have the same MDX text.
+    it "should evaluate the identical set expressions of the two members separately" do
+      result = @schema_olap.execute <<~MDX
+        WITH MEMBER [Measures].[Customer 3] AS 'Sum(Descendants([Customer].[Customer].&[3]), [Measures].[Unit Sales])'
+        MEMBER [Measures].[Customer 6] AS 'Sum(Descendants([Customer].[Customer].&[6]), [Measures].[Unit Sales])'
+        SELECT {[Measures].[Customer 3], [Measures].[Customer 6]} ON COLUMNS
+        FROM [Sales]
+      MDX
+      assert_equal [50, 22], result.values
+    end
+  end
 end
