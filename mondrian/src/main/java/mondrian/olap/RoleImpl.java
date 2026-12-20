@@ -34,6 +34,8 @@ public class RoleImpl implements Role {
         new HashMap<Dimension, Access>();
     private final Map<Hierarchy, HierarchyAccessImpl> hierarchyGrants =
         new HashMap<Hierarchy, HierarchyAccessImpl>();
+    // PATCH: The trace messages are built only when trace logging is enabled.
+    // getAccess is called for each evaluation of a DefaultMember.
     private static final Logger LOGGER =
         LogManager.getLogger(RoleImpl.class);
     private final List<Object[]> hashCache = new ArrayList<Object[]>();
@@ -175,16 +177,20 @@ public class RoleImpl implements Role {
             || access == Access.NONE
             || access == Access.CUSTOM;
         Util.assertPrecondition(isMutable(), "isMutable()");
-        LOGGER.trace(
-            "Grant " + access + " on cube " + cube.getName());
+        if (LOGGER.isTraceEnabled()) {
+            LOGGER.trace(
+                "Grant " + access + " on cube " + cube.getName());
+        }
         cubeGrants.put(cube, access);
         // Set the schema's access to 'custom' if no rules already exist.
         final Access schemaAccess =
             getAccess(cube.getSchema());
         if (schemaAccess == Access.NONE) {
-            LOGGER.trace(
-                "Cascading grant " + Access.CUSTOM + " on schema "
-                + cube.getSchema().getName());
+            if (LOGGER.isTraceEnabled()) {
+                LOGGER.trace(
+                    "Cascading grant " + Access.CUSTOM + " on schema "
+                    + cube.getSchema().getName());
+            }
             grant(cube.getSchema(), Access.CUSTOM);
         }
         hashCache.add(
@@ -201,25 +207,31 @@ public class RoleImpl implements Role {
         // Both 'custom' and 'all' are good enough
         Access access = cubeGrants.get(cube);
         if (access != null) {
-            LOGGER.trace(
-                "Access level " + access
-                + " granted to cube " + cube.getName());
+            if (LOGGER.isTraceEnabled()) {
+                LOGGER.trace(
+                    "Access level " + access
+                    + " granted to cube " + cube.getName());
+            }
             return access;
         }
         // Check for inheritance from the parent schema
         // 'All Dimensions' and 'custom' are not good enough
         access = schemaGrants.get(cube.getSchema());
         if (access == Access.ALL) {
-            LOGGER.trace(
-                "Access level " + access
-                + " granted to cube " + cube.getName()
-                + " because of the grant to schema "
-                + cube.getSchema().getName());
+            if (LOGGER.isTraceEnabled()) {
+                LOGGER.trace(
+                    "Access level " + access
+                    + " granted to cube " + cube.getName()
+                    + " because of the grant to schema "
+                    + cube.getSchema().getName());
+            }
             return Access.ALL;
         }
         // Deny access
-        LOGGER.trace(
-            "Access denided to cube" + cube.getName());
+        if (LOGGER.isTraceEnabled()) {
+            LOGGER.trace(
+                "Access denided to cube" + cube.getName());
+        }
         return Access.NONE;
     }
 
@@ -240,8 +252,10 @@ public class RoleImpl implements Role {
             || access == Access.NONE
             || access == Access.CUSTOM;
         Util.assertPrecondition(isMutable(), "isMutable()");
-        LOGGER.trace(
-            "Grant " + access + " on dimension " + dimension.getUniqueName());
+        if (LOGGER.isTraceEnabled()) {
+            LOGGER.trace(
+                "Grant " + access + " on dimension " + dimension.getUniqueName());
+        }
         dimensionGrants.put(dimension, access);
         // Dimension grants do not cascade to the parent cube automatically.
         // We always figure out the inheritance at runtime since the place
@@ -274,43 +288,53 @@ public class RoleImpl implements Role {
                 }
             }
             if (canAccess) {
-                LOGGER.trace(
-                    "Access level " + access
-                    + " granted to dimension " + dimension.getUniqueName()
-                    + " because of the grant to one of its hierarchy.");
+                if (LOGGER.isTraceEnabled()) {
+                    LOGGER.trace(
+                        "Access level " + access
+                        + " granted to dimension " + dimension.getUniqueName()
+                        + " because of the grant to one of its hierarchy.");
+                }
                 return Access.CUSTOM;
             } else {
-                LOGGER.trace(
-                    "Access denided to dimension " + dimension.getUniqueName()
-                    + " because there are no hierarchies accessible.");
+                if (LOGGER.isTraceEnabled()) {
+                    LOGGER.trace(
+                        "Access denided to dimension " + dimension.getUniqueName()
+                        + " because there are no hierarchies accessible.");
+                }
                 return Access.NONE;
             }
         } else if (access != null) {
-            LOGGER.trace(
-                "Access level " + access
-                + " granted to dimension " + dimension.getUniqueName()
-                + " because of explicit access rights.");
+            if (LOGGER.isTraceEnabled()) {
+                LOGGER.trace(
+                    "Access level " + access
+                    + " granted to dimension " + dimension.getUniqueName()
+                    + " because of explicit access rights.");
+            }
             return access;
         }
         // Check if this dimension inherits the cube's access rights.
         // 'Custom' level is not good enough for inherited access.
         access = checkDimensionAccessByCubeInheritance(dimension);
         if (access != Access.NONE) {
-            LOGGER.trace(
-                "Access level " + access
-                + " granted to dimension " + dimension.getUniqueName()
-                + " because of the grant to its parent cube.");
+            if (LOGGER.isTraceEnabled()) {
+                LOGGER.trace(
+                    "Access level " + access
+                    + " granted to dimension " + dimension.getUniqueName()
+                    + " because of the grant to its parent cube.");
+            }
             return access;
         }
         // Check access at the schema level.
         // Levels of 'custom' and 'none' are not good enough.
         switch (getAccess(dimension.getSchema())) {
         case ALL:
-            LOGGER.trace(
-                "Access level ALL "
-                + " granted to dimension " + dimension.getUniqueName()
-                + " because of the grant to schema "
-                + dimension.getSchema().getName());
+            if (LOGGER.isTraceEnabled()) {
+                LOGGER.trace(
+                    "Access level ALL "
+                    + " granted to dimension " + dimension.getUniqueName()
+                    + " because of the grant to schema "
+                    + dimension.getSchema().getName());
+            }
             return Access.ALL;
         case ALL_DIMENSIONS:
             // For all_dimensions to work, the cube access must be
@@ -321,10 +345,12 @@ public class RoleImpl implements Role {
                 return Access.NONE;
             }
         default:
-            LOGGER.trace(
-                "Access denided to dimension " + dimension.getUniqueName()
-                + " because of the access level of schema "
-                + dimension.getSchema().getName());
+            if (LOGGER.isTraceEnabled()) {
+                LOGGER.trace(
+                    "Access denided to dimension " + dimension.getUniqueName()
+                    + " because of the access level of schema "
+                    + dimension.getSchema().getName());
+            }
             return Access.NONE;
         }
     }
@@ -427,9 +453,11 @@ public class RoleImpl implements Role {
         assert bottomLevel == null || bottomLevel.getHierarchy() == hierarchy;
         assert isMutable();
         assert rollupPolicy != null;
-        LOGGER.trace(
-            "Granting access " + access + " on hierarchy "
-            + hierarchy.getUniqueName());
+        if (LOGGER.isTraceEnabled()) {
+            LOGGER.trace(
+                "Granting access " + access + " on hierarchy "
+                + hierarchy.getUniqueName());
+        }
         hierarchyGrants.put(
             hierarchy,
             new HierarchyAccessImpl(
@@ -438,11 +466,13 @@ public class RoleImpl implements Role {
         final Access dimAccess =
             toAccess(dimensionGrants.get(hierarchy.getDimension()));
         if (dimAccess == Access.NONE) {
-            LOGGER.trace(
-                "Cascading grant CUSTOM on dimension "
-                + hierarchy.getDimension().getUniqueName()
-                + " because of the grant to hierarchy"
-                + hierarchy.getUniqueName());
+            if (LOGGER.isTraceEnabled()) {
+                LOGGER.trace(
+                    "Cascading grant CUSTOM on dimension "
+                    + hierarchy.getDimension().getUniqueName()
+                    + " because of the grant to hierarchy"
+                    + hierarchy.getUniqueName());
+            }
             grant(hierarchy.getDimension(), Access.CUSTOM);
         }
         hashCache.add(
@@ -457,9 +487,11 @@ public class RoleImpl implements Role {
         assert hierarchy != null;
         HierarchyAccessImpl hierarchyAccess = hierarchyGrants.get(hierarchy);
         if (hierarchyAccess != null) {
-            LOGGER.trace(
-                "Access level " + hierarchyAccess.access
-                + " granted to dimension " + hierarchy.getUniqueName());
+            if (LOGGER.isTraceEnabled()) {
+                LOGGER.trace(
+                    "Access level " + hierarchyAccess.access
+                    + " granted to dimension " + hierarchy.getUniqueName());
+            }
             return hierarchyAccess.access;
         }
         // There was no explicit rule for this particular hierarchy.
@@ -467,17 +499,21 @@ public class RoleImpl implements Role {
         Access access = getAccess(hierarchy.getDimension());
         if (access == Access.ALL) {
             // Access levels of 'none' and 'custom' are not enough.
-            LOGGER.trace(
-                "Access level ALL "
-                + " granted to hierarchy " + hierarchy.getUniqueName()
-                + " because of the grant to dimension "
-                + hierarchy.getDimension().getUniqueName());
+            if (LOGGER.isTraceEnabled()) {
+                LOGGER.trace(
+                    "Access level ALL "
+                    + " granted to hierarchy " + hierarchy.getUniqueName()
+                    + " because of the grant to dimension "
+                    + hierarchy.getDimension().getUniqueName());
+            }
             return Access.ALL;
         }
         // Access denied, since we know that the dimension check has
         // checked for its parents as well.
-        LOGGER.trace(
-            "Access denided to hierarchy " + hierarchy.getUniqueName());
+        if (LOGGER.isTraceEnabled()) {
+            LOGGER.trace(
+                "Access denided to hierarchy " + hierarchy.getUniqueName());
+        }
         return Access.NONE;
     }
 
@@ -521,11 +557,13 @@ public class RoleImpl implements Role {
                     level))
             {
                 // We're good. Let it through.
-                LOGGER.trace(
-                    "Access level " + hierarchyAccess.access
-                    + " granted to level " + level.getUniqueName()
-                    + " because of the grant to hierarchy "
-                    + level.getHierarchy().getUniqueName());
+                if (LOGGER.isTraceEnabled()) {
+                    LOGGER.trace(
+                        "Access level " + hierarchyAccess.access
+                        + " granted to level " + level.getUniqueName()
+                        + " because of the grant to hierarchy "
+                        + level.getHierarchy().getUniqueName());
+                }
                 return hierarchyAccess.access;
             }
         }
@@ -533,11 +571,13 @@ public class RoleImpl implements Role {
         // Let's use the parent dimension.
         Access access =
             getAccess(level.getDimension());
-        LOGGER.trace(
-            "Access level " + access
-            + " granted to level " + level.getUniqueName()
-            + " because of the grant to dimension "
-            + level.getDimension().getUniqueName());
+        if (LOGGER.isTraceEnabled()) {
+            LOGGER.trace(
+                "Access level " + access
+                + " granted to level " + level.getUniqueName()
+                + " because of the grant to dimension "
+                + level.getDimension().getUniqueName());
+        }
         return access;
     }
 
@@ -604,21 +644,25 @@ public class RoleImpl implements Role {
         }
         // Then let's check ask the parent level.
         Access access = getAccess(member.getLevel());
-        LOGGER.trace(
-            "Access level " + access
-            + " granted to level " + member.getUniqueName()
-            + " because of the grant to level "
-            + member.getLevel().getUniqueName());
+        if (LOGGER.isTraceEnabled()) {
+            LOGGER.trace(
+                "Access level " + access
+                + " granted to level " + member.getUniqueName()
+                + " because of the grant to level "
+                + member.getLevel().getUniqueName());
+        }
         return access;
     }
 
     public Access getAccess(NamedSet set) {
         Util.assertPrecondition(set != null, "set != null");
         // TODO Named sets cannot be secured at the moment.
-        LOGGER.trace(
-            "Access level ALL "
-            + " granted to NamedSet " + set.getUniqueName()
-            + " because I said so.");
+        if (LOGGER.isTraceEnabled()) {
+            LOGGER.trace(
+                "Access level ALL "
+                + " granted to NamedSet " + set.getUniqueName()
+                + " because I said so.");
+        }
         return Access.ALL;
     }
 
@@ -739,18 +783,22 @@ public class RoleImpl implements Role {
             {
                 MemberAccess mAccess = memberIter.next();
                 if (mAccess.member.isChildOrEqualTo(member)) {
-                    LOGGER.trace(
-                        "Member grant " + mAccess
-                        + " removed because a grant on "
-                        + member.getUniqueName()
-                        + " overrides it.");
+                    if (LOGGER.isTraceEnabled()) {
+                        LOGGER.trace(
+                            "Member grant " + mAccess
+                            + " removed because a grant on "
+                            + member.getUniqueName()
+                            + " overrides it.");
+                    }
                     memberIter.remove();
                 }
             }
 
-            LOGGER.trace(
-                "Granting access " + access + " on member "
-                + member.getUniqueName());
+            if (LOGGER.isTraceEnabled()) {
+                LOGGER.trace(
+                    "Granting access " + access + " on member "
+                    + member.getUniqueName());
+            }
             memberGrants.put(
                 member.getUniqueName(),
                 new MemberAccess(member, access));
@@ -774,11 +822,13 @@ public class RoleImpl implements Role {
                             this,
                             m.getLevel()))
                     {
-                        LOGGER.trace(
-                            "Cascading grant CUSTOM on member "
-                            + m.getUniqueName()
-                            + " because of the grant to member "
-                            + member.getUniqueName());
+                        if (LOGGER.isTraceEnabled()) {
+                            LOGGER.trace(
+                                "Cascading grant CUSTOM on member "
+                                + m.getUniqueName()
+                                + " because of the grant to member "
+                                + member.getUniqueName());
+                        }
                         memberGrants.put(
                             m.getUniqueName(),
                             new MemberAccess(m, Access.CUSTOM));
@@ -793,11 +843,13 @@ public class RoleImpl implements Role {
                             this,
                             m.getLevel()))
                     {
-                        LOGGER.trace(
-                            "Cascading grant RESTRICTED on member "
-                            + m.getUniqueName()
-                            + " because of the grant to member "
-                            + member.getUniqueName());
+                        if (LOGGER.isTraceEnabled()) {
+                            LOGGER.trace(
+                                "Cascading grant RESTRICTED on member "
+                                + m.getUniqueName()
+                                + " because of the grant to member "
+                                + member.getUniqueName());
+                        }
                         memberGrants.put(
                             m.getUniqueName(),
                             new MemberAccess(m, Access.RESTRICTED));
@@ -820,11 +872,13 @@ public class RoleImpl implements Role {
                         final Access parentAccess =
                             toAccess(mAccess == null ? null : mAccess.access);
                         if (parentAccess == Access.NONE) {
-                            LOGGER.trace(
-                                "Cascading grant CUSTOM on member "
-                                + m.getUniqueName()
-                                + " because of the grant to member "
-                                + member.getUniqueName());
+                            if (LOGGER.isTraceEnabled()) {
+                                LOGGER.trace(
+                                    "Cascading grant CUSTOM on member "
+                                    + m.getUniqueName()
+                                    + " because of the grant to member "
+                                    + member.getUniqueName());
+                            }
                             memberGrants.put(
                                 m.getUniqueName(),
                                 new MemberAccess(m, Access.CUSTOM));
@@ -835,11 +889,13 @@ public class RoleImpl implements Role {
                 final Access hierarchyAccess =
                     role.getAccess(member.getLevel().getHierarchy());
                 if (hierarchyAccess == Access.NONE) {
-                    LOGGER.trace(
-                        "Cascading grant CUSTOM on hierarchy "
-                        + hierarchy.getUniqueName()
-                        + " because of the grant to member "
-                        + member.getUniqueName());
+                    if (LOGGER.isTraceEnabled()) {
+                        LOGGER.trace(
+                            "Cascading grant CUSTOM on hierarchy "
+                            + hierarchy.getUniqueName()
+                            + " because of the grant to member "
+                            + member.getUniqueName());
+                    }
                     // Upgrade to CUSTOM level.
                     role.grant(
                         hierarchy,
@@ -864,38 +920,46 @@ public class RoleImpl implements Role {
             Access access = mAccess == null ? null : mAccess.access;
             // Check for an explicit deny.
             if (access == Access.NONE) {
-                LOGGER.trace(
-                    "Access level " + Access.NONE
-                    + " granted to member " + member.getUniqueName()
-                    + " because it is explicitly denided.");
+                if (LOGGER.isTraceEnabled()) {
+                    LOGGER.trace(
+                        "Access level " + Access.NONE
+                        + " granted to member " + member.getUniqueName()
+                        + " because it is explicitly denided.");
+                }
                 return Access.NONE;
             }
             // Check for explicit grant
             if (access == Access.ALL || access == Access.CUSTOM) {
-                LOGGER.trace(
-                    "Access level " + access
-                    + " granted to member " + member.getUniqueName());
+                if (LOGGER.isTraceEnabled()) {
+                    LOGGER.trace(
+                        "Access level " + access
+                        + " granted to member " + member.getUniqueName());
+                }
                 return access;
             }
             // Restricted is ok. This means an explicit grant
             // followed by a deny of one of the children: so custom.
             if (access == Access.RESTRICTED) {
-                LOGGER.trace(
-                    "Access level " + Access.CUSTOM
-                    + " granted to member " + member.getUniqueName()
-                    + " because it was RESTRICTED. ");
+                if (LOGGER.isTraceEnabled()) {
+                    LOGGER.trace(
+                        "Access level " + Access.CUSTOM
+                        + " granted to member " + member.getUniqueName()
+                        + " because it was RESTRICTED. ");
+                }
                 return Access.CUSTOM;
             }
             // Check if the member is out of the bounds
             // defined by topLevel and bottomLevel
             if (!checkLevelIsOkWithRestrictions(this, member.getLevel())) {
-                LOGGER.trace(
-                    "Access denided to member " + member.getUniqueName()
-                    + " because its level " + member.getLevel().getUniqueName()
-                    + " is out of the permitted bounds of between "
-                    + this.topLevel.getUniqueName()
-                    + " and "
-                    + this.bottomLevel.getUniqueName());
+                if (LOGGER.isTraceEnabled()) {
+                    LOGGER.trace(
+                        "Access denided to member " + member.getUniqueName()
+                        + " because its level " + member.getLevel().getUniqueName()
+                        + " is out of the permitted bounds of between "
+                        + this.topLevel.getUniqueName()
+                        + " and "
+                        + this.bottomLevel.getUniqueName());
+                }
                 return Access.NONE;
             }
             // Nothing was explicitly defined for this member.
@@ -917,28 +981,34 @@ public class RoleImpl implements Role {
                 if (parentAccess == Access.NONE
                     || parentAccess == Access.CUSTOM)
                 {
-                    LOGGER.trace(
-                        "Access denided to member " + member.getUniqueName()
-                        + " because its parent " + m.getUniqueName()
-                        + " is of access level " + parentAccess);
+                    if (LOGGER.isTraceEnabled()) {
+                        LOGGER.trace(
+                            "Access denided to member " + member.getUniqueName()
+                            + " because its parent " + m.getUniqueName()
+                            + " is of access level " + parentAccess);
+                    }
                     return Access.NONE;
                 }
                 // Both RESTRICTED and ALL are OK for parents.
-                LOGGER.trace(
-                    "Access level ALL granted to member "
-                    + member.getUniqueName()
-                    + " because its parent " + m.getUniqueName()
-                    + " is of access level " + parentAccess);
+                if (LOGGER.isTraceEnabled()) {
+                    LOGGER.trace(
+                        "Access level ALL granted to member "
+                        + member.getUniqueName()
+                        + " because its parent " + m.getUniqueName()
+                        + " is of access level " + parentAccess);
+                }
                 return Access.ALL;
             }
             // Check for inherited access from ancestors.
             // "Custom" is not good enough. We are looking for "all" access.
             access = role.getAccess(member.getLevel());
             if (access == Access.ALL) {
-                LOGGER.trace(
-                    "Access ALL granted to member " + member.getUniqueName()
-                    + " because its level " + member.getLevel().getUniqueName()
-                    + " is of access level ALL");
+                if (LOGGER.isTraceEnabled()) {
+                    LOGGER.trace(
+                        "Access ALL granted to member " + member.getUniqueName()
+                        + " because its level " + member.getLevel().getUniqueName()
+                        + " is of access level ALL");
+                }
                 return Access.ALL;
             }
             // This member might be at a level allowed by the
@@ -946,17 +1016,21 @@ public class RoleImpl implements Role {
             // member grants defined at this level but the member fits
             // those bounds, we give access.
             if (memberGrants.size() == 0) {
-                LOGGER.trace(
-                    "Access level ALL granted to member "
-                    + member.getUniqueName()
-                    + " because it lies between the permitted level bounds and there are no explicit member grants defined in hierarchy "
-                    + member.getHierarchy().getUniqueName());
+                if (LOGGER.isTraceEnabled()) {
+                    LOGGER.trace(
+                        "Access level ALL granted to member "
+                        + member.getUniqueName()
+                        + " because it lies between the permitted level bounds and there are no explicit member grants defined in hierarchy "
+                        + member.getHierarchy().getUniqueName());
+                }
                 return Access.ALL;
             }
             // No access
-            LOGGER.trace(
-                "Access denided to member " + member.getUniqueName()
-                + " because none of its parents allow access to it.");
+            if (LOGGER.isTraceEnabled()) {
+                LOGGER.trace(
+                    "Access denided to member " + member.getUniqueName()
+                    + " because none of its parents allow access to it.");
+            }
             return Access.NONE;
         }
 
