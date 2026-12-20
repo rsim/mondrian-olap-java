@@ -1041,42 +1041,43 @@ public class RolapEvaluator implements Evaluator {
     // in NON EMPTY mode the result depends on everything, e.g.
     // "NON EMPTY [Customer].[Name].members" may return different results
     // for 1997-01 and 1997-02
-    // PATCH: The key starts with the cache key of the descriptor, not with its expression, and an
-    // ExpResultCacheKey holds the parts.
-    final Object[] parts;
-    int index = 0;
+    // PATCH: The key has the cache key of the descriptor, not its expression, and an ExpResultCacheKey holds the
+    // parts.
+    final Member[] members;
     if ( nonEmpty ) {
-      parts = new Object[currentMembers.length + ( includeAggregationList ? 2 : 1 )];
-      parts[index++] = descriptor.getCacheKey();
-      for ( RolapMember currentMember : currentMembers ) {
-        parts[index++] = currentMember;
-      }
+      members = currentMembers.clone();
     } else {
       final int[] hierarchyOrdinals = descriptor.getDependentHierarchyOrdinals();
-      parts = new Object[hierarchyOrdinals.length + ( includeAggregationList ? 2 : 1 )];
-      parts[index++] = descriptor.getCacheKey();
-      for ( final int hierarchyOrdinal : hierarchyOrdinals ) {
-        final Member member = currentMembers[hierarchyOrdinal];
+      members = new Member[hierarchyOrdinals.length];
+      for ( int i = 0; i < hierarchyOrdinals.length; i++ ) {
+        final Member member = currentMembers[hierarchyOrdinals[i]];
         assert member != null;
-        parts[index++] = member;
+        members[i] = member;
       }
     }
     // See MONDRIAN-2713
-    if ( includeAggregationList ) {
-      parts[index] = aggregationLists;
-    }
-    return new ExpResultCacheKey( parts );
+    return new ExpResultCacheKey( descriptor.getCacheKey(), members, includeAggregationList ? aggregationLists : null );
   }
 
   // PATCH: Key of the expression result cache which computes its hash once. A list key computed the hash for the
-  // lookup in each cache map and again for the put of a missing result.
+  // lookup in each cache map and again for the put of a missing result. The key compares the members by identity,
+  // because members with the same unique name are equal: members with the same name under one parent, a query
+  // calculated member which redefines a cube calculated member, and a visual total and the member which it wraps.
   private static final class ExpResultCacheKey {
-    private final Object[] parts;
+    private final Object cacheKey;
+    private final Member[] members;
+    private final Object aggregationLists;
     private final int hash;
 
-    private ExpResultCacheKey( Object[] parts ) {
-      this.parts = parts;
-      this.hash = Arrays.hashCode( parts );
+    private ExpResultCacheKey( Object cacheKey, Member[] members, Object aggregationLists ) {
+      this.cacheKey = cacheKey;
+      this.members = members;
+      this.aggregationLists = aggregationLists;
+      int hash = cacheKey.hashCode();
+      for ( Member member : members ) {
+        hash = 31 * hash + System.identityHashCode( member );
+      }
+      this.hash = 31 * hash + ( aggregationLists == null ? 0 : aggregationLists.hashCode() );
     }
 
     @Override
@@ -1093,7 +1094,15 @@ public class RolapEvaluator implements Evaluator {
         return false;
       }
       final ExpResultCacheKey that = (ExpResultCacheKey) other;
-      return hash == that.hash && Arrays.equals( parts, that.parts );
+      if ( hash != that.hash || members.length != that.members.length ) {
+        return false;
+      }
+      for ( int i = 0; i < members.length; i++ ) {
+        if ( members[i] != that.members[i] ) {
+          return false;
+        }
+      }
+      return cacheKey.equals( that.cacheKey ) && Objects.equals( aggregationLists, that.aggregationLists );
     }
   }
 

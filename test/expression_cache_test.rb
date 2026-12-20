@@ -141,14 +141,43 @@ describe "Expression cache" do
               level 'Customer', column: 'customer_id', name_column: 'gender', unique_members: true
             end
           end
+          dimension 'Gender', foreign_key: 'customer_id' do
+            hierarchy has_all: true, all_member_name: 'All Genders', primary_key: 'customer_id' do
+              table 'customer'
+              level 'Gender', column: 'gender', unique_members: true
+            end
+          end
           measure 'Unit Sales', column: 'unit_sales', aggregator: 'sum'
         end
       end
       @schema_olap = Mondrian::OLAP::Connection.create(CONNECTION_PARAMS.except(:catalog).merge(schema: schema))
+      @properties = Java::mondrian.olap.MondrianProperties.instance
+      @cache_enabled_before = @properties.EnableCalculatedMemberCache.get
     end
 
     after(:all) do
+      @properties.EnableCalculatedMemberCache.set(@cache_enabled_before)
       @schema_olap.close
+    end
+
+    def customer_values(formula)
+      @schema_olap.execute(<<~MDX).values
+        WITH MEMBER [Measures].[m] AS '#{formula}'
+        SELECT {[Measures].[m]} ON COLUMNS,
+          {[Customer].[Customer].&[3], [Customer].[Customer].&[6]} ON ROWS
+        FROM [Sales]
+      MDX
+    end
+
+    it "should evaluate Descendants of the current member for each member" do
+      assert_equal [[50], [22]], customer_values("Sum(Descendants([Customer].CurrentMember), [Measures].[Unit Sales])")
+    end
+
+    it "should evaluate a cached calculated measure for each member" do
+      @properties.EnableCalculatedMemberCache.set(true)
+      assert_equal [[50], [22]], customer_values("([Measures].[Unit Sales], [Gender].[All Genders]) + 0")
+    ensure
+      @properties.EnableCalculatedMemberCache.set(@cache_enabled_before)
     end
 
     # The customers 3 and 6 are named F, so both formulas have the same MDX text.

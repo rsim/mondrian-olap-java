@@ -437,7 +437,11 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
 - **Expression result cache key** — `RolapEvaluator#getExpResultCacheKey`
   returns an `ExpResultCacheKey`, which computes its hash once instead of
   for each map lookup and the put, and `RolapEvaluatorRoot#getCacheResult`
-  skips the temporary results map when it is empty.
+  skips the temporary results map when it is empty. The key compares the
+  context members by identity, because members with the same unique name are
+  equal: members with the same name under one parent, a query calculated
+  member which redefines a cube calculated member, and a visual total and the
+  member which it wraps.
 - **Shared `Cache()` results** — `CacheFunDef` identifies its expression by
   the cube, the MDX text and the members and named sets which the text names,
   compared by identity (`ExpCacheDescriptor#getCacheKey`). A query calculated
