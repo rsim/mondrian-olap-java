@@ -420,6 +420,15 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   (`RolapEvaluatorRoot#getCalculatedMemberCacheDescriptor`). The key is built
   before the calculated member sets its context, so a cache hit does not
   change the context. The cache lives for one query, as the expression cache.
+  A formula which is only a cell value or a constant (`MemberValueCalc`,
+  `TupleValueCalc` and similar) is not cached, because its cache key costs
+  more than the cell lookup.
+- **Shared `Cache()` results** — `CacheFunDef` identifies its expression by
+  the cube and the MDX text (`ExpCacheDescriptor#getCacheKey`), so identical
+  expressions share the cached result, for example the set of
+  `Sum(Filter(...)) / Count(Filter(...))`. An expression with the
+  `CurrentOrdinal` of a named set keeps the expression object as its key,
+  because the cache key does not have the iteration position.
 
 ## 2. Concurrency hardening
 
