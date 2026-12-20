@@ -123,6 +123,65 @@ class RolapEvaluatorRoot {
     this.recursionCheckCommandCount = ( defaultMembers.length << 4 );
   }
 
+  // PATCH: Cache of calculated member values, see getCalculatedMemberCacheDescriptor.
+  private final boolean calculatedMemberCacheEnabled =
+      MondrianProperties.instance().EnableExpCache.get()
+          && MondrianProperties.instance().EnableCalculatedMemberCache.get();
+  private final Map<Calc, Object> calculatedMemberCacheDescriptors = new IdentityHashMap<Calc, Object>();
+  private static final Object CALCULATED_MEMBER_NOT_CACHED = new Object();
+
+  /**
+   * Returns the expression cache descriptor for the values of a calculated member, or null when its values are not
+   * cached.
+   *
+   * <p>
+   * The values are cached when the formula does not depend on the current member of a hierarchy other than the
+   * hierarchy of the calculated member. Then the value of the formula is reused for all current members of such
+   * hierarchies. The calculated member sets the context of its own hierarchy before its formula is evaluated, so that
+   * hierarchy is not counted.
+   *
+   * @param calculation
+   *          Calculated member
+   * @param calc
+   *          Compiled formula of the calculated member
+   * @param evaluator
+   *          Evaluator
+   * @return Cache descriptor, or null
+   */
+  final ExpCacheDescriptor getCalculatedMemberCacheDescriptor( RolapCalculation calculation, Calc calc,
+      RolapEvaluator evaluator ) {
+    if ( !calculatedMemberCacheEnabled ) {
+      return null;
+    }
+    Object descriptor = calculatedMemberCacheDescriptors.get( calc );
+    if ( descriptor == null ) {
+      descriptor = createCalculatedMemberCacheDescriptor( calculation, calc, evaluator );
+      calculatedMemberCacheDescriptors.put( calc, descriptor );
+    }
+    return descriptor == CALCULATED_MEMBER_NOT_CACHED ? null : (ExpCacheDescriptor) descriptor;
+  }
+
+  private Object createCalculatedMemberCacheDescriptor( RolapCalculation calculation, Calc calc,
+      RolapEvaluator evaluator ) {
+    // A compound slicer tuple is a calculation which is not a member.
+    if ( !( calculation instanceof RolapMemberBase ) ) {
+      return CALCULATED_MEMBER_NOT_CACHED;
+    }
+    final ExpCacheDescriptor descriptor =
+        new ExpCacheDescriptor( ( (RolapMemberBase) calculation ).getExpression(), calc, evaluator );
+    final int calculationHierarchyOrdinal = calculation.getHierarchyOrdinal();
+    int dependentHierarchyCount = 0;
+    for ( int hierarchyOrdinal : descriptor.getDependentHierarchyOrdinals() ) {
+      if ( hierarchyOrdinal != calculationHierarchyOrdinal ) {
+        dependentHierarchyCount++;
+      }
+    }
+    if ( dependentHierarchyCount < defaultMembers.length - 1 ) {
+      return descriptor;
+    }
+    return CALCULATED_MEMBER_NOT_CACHED;
+  }
+
   /**
    * Implements a cheap-and-cheerful mapping from expressions to compiled expressions.
    *

@@ -797,14 +797,14 @@ public class RolapEvaluator implements Evaluator {
             throw Util.unexpected( root.solveOrderMode );
         }
     }
-    final int savepoint = savepoint();
-    maxSolveMember.setContextIn( this );
     final Calc calc = maxSolveMember.getCompiledExpression( root );
+    // PATCH: Reuse the value of a calculated member whose formula does not depend on all hierarchies.
+    final ExpCacheDescriptor cacheDescriptor = root.getCalculatedMemberCacheDescriptor( maxSolveMember, calc, this );
     final Object o;
-    try {
-      o = calc.evaluate( this );
-    } finally {
-      restore( savepoint );
+    if ( cacheDescriptor != null ) {
+      o = getCachedResult( cacheDescriptor, maxSolveMember );
+    } else {
+      o = evaluateCalculation( maxSolveMember, calc );
     }
     if ( o == Util.nullValue ) {
       return null;
@@ -1060,7 +1060,26 @@ public class RolapEvaluator implements Evaluator {
     return key;
   }
 
+  // PATCH: Evaluates the formula of a calculated member in the context which the calculated member sets.
+  private Object evaluateCalculation( RolapCalculation calculation, Calc calc ) {
+    final int savepoint = savepoint();
+    calculation.setContextIn( this );
+    try {
+      return calc.evaluate( this );
+    } finally {
+      restore( savepoint );
+    }
+  }
+
   public final Object getCachedResult( ExpCacheDescriptor cacheDescriptor ) {
+    return getCachedResult( cacheDescriptor, null );
+  }
+
+  // PATCH: With a calculation, evaluates the expression in the context which the calculation sets. The cache key is
+  // computed from the context before the calculation sets it, so that a cache hit does not change the context. The
+  // calculation sets the context only of its own hierarchy, to a fixed member, so the key still identifies the
+  // context of the evaluation.
+  private Object getCachedResult( ExpCacheDescriptor cacheDescriptor, RolapCalculation calculation ) {
     // Look up a cached result, and if not present, compute one and add to
     // cache. Use a dummy value to represent nulls.
     final Object key = getExpResultCacheKey( cacheDescriptor );
@@ -1068,7 +1087,11 @@ public class RolapEvaluator implements Evaluator {
     if ( result == null ) {
       boolean aggCacheDirty = cellReader.isDirty();
       int aggregateCacheMissCountBefore = cellReader.getMissCount();
-      result = cacheDescriptor.evaluate( this );
+      if ( calculation != null ) {
+        result = evaluateCalculation( calculation, cacheDescriptor.getCalc() );
+      } else {
+        result = cacheDescriptor.evaluate( this );
+      }
       int aggregateCacheMissCountAfter = cellReader.getMissCount();
 
       boolean isValidResult;

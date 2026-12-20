@@ -773,6 +773,23 @@ many redundant sorts. The default is true.
         <Type>boolean</Type>
         <Default>true</Default>
     </PropertyDefinition>
+    <!-- PATCH: Add EnableCalculatedMemberCache property -->
+    <PropertyDefinition>
+        <Name>EnableCalculatedMemberCache</Name>
+        <Path>mondrian.expCache.calculatedMembers.enable</Path>
+        <Category>Caching</Category>
+        <Description>
+Boolean property that controls whether to cache the values of calculated
+members within a query, when the formula of a calculated member does not
+depend on the current member of all hierarchies. For example, a formula
+<code>[Customers].CurrentMember.Properties("Gender")</code> is evaluated once
+for each customer, not once for each customer and month. The cache uses the
+same dependency analysis as the expression cache, and it is used only when
+<code>mondrian.expCache.enable</code> is true. The default is false.
+        </Description>
+        <Type>boolean</Type>
+        <Default>false</Default>
+    </PropertyDefinition>
     <PropertyDefinition>
         <Name>TestExpDependencies</Name>
         <Path>mondrian.test.ExpDependencies</Path>
