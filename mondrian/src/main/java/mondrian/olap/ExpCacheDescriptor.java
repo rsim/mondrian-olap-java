@@ -130,6 +130,7 @@ public class ExpCacheDescriptor {
      * Returns the object which identifies the results of the expression in
      * the cache key. Descriptors with equal keys share the cached results.
      */
+    // PATCH: The key of the results, see the constructors with a cache key.
     public Object getCacheKey() {
         return cacheKey;
     }
