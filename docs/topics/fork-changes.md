@@ -429,6 +429,16 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   `Sum(Filter(...)) / Count(Filter(...))`. An expression with the
   `CurrentOrdinal` of a named set keeps the expression object as its key,
   because the cache key does not have the iteration position.
+- **Cached `Descendants`** — `DescendantsFunDef` of a member caches its
+  result within the query with the same key as `Cache()`, so
+  `Filter(Descendants([Issue].CurrentHierarchyMember, [Issue].[Issue]), ...)`
+  reads the descendants once for each issue member, not for each cell. A
+  caller which asks for a mutable list gets a copy.
+- **Previous and next member** — `SmartMemberReader.SiblingIterator` reads
+  the siblings of the parent member only when the iteration passes the first
+  or the last sibling, and finds the member by identity before `equals`.
+  `PrevMember` and `NextMember` of a day read the days of its month, not also
+  the months, quarters and years.
 
 ## 2. Concurrency hardening
 
