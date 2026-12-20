@@ -98,33 +98,63 @@ public class CacheFunDef extends FunDefBase {
 
     // PATCH: Identical expressions of one cube share the cached results, for
     // example the set of Sum(Filter(...)) / Count(Filter(...)). The MDX text
-    // identifies an expression, with two exceptions:
-    // - The iteration of a named set sets the current members to its current
-    //   tuple, which the cache key has, but not its position. An expression
-    //   which uses the CurrentOrdinal of a named set has another value in
-    //   each position.
-    // - The MDX text names a set alias ({...} AS name) by its name, and two
-    //   formulas can define an alias with the same name for other sets.
+    // identifies an expression, unless it uses the position of a named set
+    // or a set alias, see usesNamedSetPositionOrSetAlias.
     static Object cacheKey(Exp exp, ExpCompiler compiler) {
-        if (usesNamedSetCurrentOrdinal(exp) || usesSetAlias(exp)) {
+        if (usesNamedSetPositionOrSetAlias(exp)) {
             return exp;
         }
         return Arrays.asList(
             compiler.getEvaluator().getCube(), Util.unparse(exp));
     }
 
+    /**
+     * Returns whether the expression uses the CurrentOrdinal or the Current
+     * tuple of a named set. The iteration of a named set sets the current
+     * members to its current tuple, which a cache key has, but not its
+     * position. Such an expression can have another value in each position,
+     * also when a tuple overrides the current members.
+     */
+    public static boolean usesNamedSetPosition(Exp exp) {
+        return usesNamedSetState(exp, false);
+    }
+
+    /**
+     * Returns whether the expression uses the position of a named set, see
+     * usesNamedSetPosition, or a set alias. The MDX text names a set alias
+     * ({...} AS name) by its name, and two formulas can define an alias with
+     * the same name for other sets.
+     */
+    public static boolean usesNamedSetPositionOrSetAlias(Exp exp) {
+        return usesNamedSetState(exp, true);
+    }
+
     // The function follows the formulas of the calculated members which the
     // expression names. It does not find a calculated member which the
     // expression reaches only through the current member of a hierarchy or
     // through StrToMember.
-    static boolean usesNamedSetCurrentOrdinal(Exp exp) {
+    private static boolean usesNamedSetState(
+        Exp exp,
+        final boolean includeSetAliases)
+    {
         final boolean[] found = {false};
         final Set<Member> visitedMembers = new HashSet<Member>();
         exp.accept(
             new MdxVisitorImpl() {
                 public Object visit(ResolvedFunCall call) {
-                    if (call.getFunDef()
-                        instanceof NamedSetCurrentOrdinalFunDef)
+                    final FunDef funDef = call.getFunDef();
+                    if (funDef instanceof NamedSetCurrentOrdinalFunDef
+                        || funDef instanceof NamedSetCurrentFunDef)
+                    {
+                        found[0] = true;
+                    }
+                    return null;
+                }
+
+                public Object visit(NamedSetExpr namedSetExpr) {
+                    if (includeSetAliases
+                        && namedSetExpr.getNamedSet()
+                            instanceof Query.ScopedNamedSet)
                     {
                         found[0] = true;
                     }
@@ -138,22 +168,6 @@ public class CacheFunDef extends FunDefBase {
                         && visitedMembers.add(member))
                     {
                         member.getExpression().accept(this);
-                    }
-                    return null;
-                }
-            });
-        return found[0];
-    }
-
-    private static boolean usesSetAlias(Exp exp) {
-        final boolean[] found = {false};
-        exp.accept(
-            new MdxVisitorImpl() {
-                public Object visit(NamedSetExpr namedSetExpr) {
-                    if (namedSetExpr.getNamedSet()
-                        instanceof Query.ScopedNamedSet)
-                    {
-                        found[0] = true;
                     }
                     return null;
                 }

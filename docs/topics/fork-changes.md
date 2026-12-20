@@ -426,7 +426,11 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   change the context. The cache lives for one query, as the expression cache.
   A formula which is only a cell value or a constant (`MemberValueCalc`,
   `TupleValueCalc` and similar) is not cached, because its cache key costs
-  more than the cell lookup. Only a `RolapCalculatedMember` is cached: one
+  more than the cell lookup. A formula which uses the position of a named set
+  (`CurrentOrdinal`, `Current`) or a set alias, also in the formulas of the
+  calculated members which it names, is not cached: a tuple in the formula
+  can remove the hierarchies which carry that dependency. Only a
+  `RolapCalculatedMember` is cached: one
   identity map holds its compiled formula and cache descriptor, which
   replaces the lookup of the compiled formula by `CompiledExpKey`. A visual
   total can change its expression, so it is not in this map.
@@ -439,8 +443,9 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   expressions share the cached result, for example the set of
   `Sum(Filter(...)) / Count(Filter(...))`. Two kinds of expressions keep
   the expression object as their key. An expression with the
-  `CurrentOrdinal` of a named set, also in the formula of a calculated
-  member which it names, has another value in each iteration position,
+  `CurrentOrdinal` or the `Current` tuple of a named set, also in the
+  formula of a calculated member which it names, has another value in each
+  iteration position,
   which the cache key does not have. A set alias (`{...} AS name`) is
   named only by its name in the MDX text, and two formulas can define an
   alias with the same name for other sets.

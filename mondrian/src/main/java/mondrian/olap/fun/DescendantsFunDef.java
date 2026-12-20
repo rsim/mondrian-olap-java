@@ -128,7 +128,7 @@ class DescendantsFunDef extends FunDefBase {
   // each cell, although they change only with the member. The descendants are cached within the query, as CacheFunDef
   // caches the set of Sum. The cached list is shared, so a caller which needs a mutable list gets a copy.
   private static Calc cacheResults( ResolvedFunCall call, final ListCalc listCalc, ExpCompiler compiler ) {
-    if ( !MondrianProperties.instance().EnableExpCache.get() || CacheFunDef.usesNamedSetCurrentOrdinal( call ) ) {
+    if ( !MondrianProperties.instance().EnableExpCache.get() || CacheFunDef.usesNamedSetPosition( call ) ) {
       return listCalc;
     }
     final Evaluator compilerEvaluator = compiler.getEvaluator();

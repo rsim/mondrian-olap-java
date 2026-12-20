@@ -16,6 +16,7 @@ import mondrian.calc.impl.MemberValueCalc;
 import mondrian.calc.impl.TupleValueCalc;
 import mondrian.calc.impl.ValueCalc;
 import mondrian.olap.*;
+import mondrian.olap.fun.CacheFunDef;
 import mondrian.server.Execution;
 import mondrian.server.Statement;
 import mondrian.spi.Dialect;
@@ -180,7 +181,8 @@ class RolapEvaluatorRoot {
 
   private ExpCacheDescriptor createCalculatedMemberCacheDescriptor( RolapCalculatedMember calculatedMember, Calc calc,
       RolapEvaluator evaluator ) {
-    if ( isValueCalc( calc ) ) {
+    // A cache key has no position of a named set, see CacheFunDef.usesNamedSetPositionOrSetAlias.
+    if ( isValueCalc( calc ) || CacheFunDef.usesNamedSetPositionOrSetAlias( calculatedMember.getExpression() ) ) {
       return null;
     }
     final ExpCacheDescriptor descriptor = new ExpCacheDescriptor( calculatedMember.getExpression(), calc, evaluator );
