@@ -57,6 +57,8 @@ describe "Member navigation" do
   end
 
   # Hierarchize sorts the list of its set argument. The other formula reads the same Descendants list from the cache.
+  # BetterExpCompiler copies the list for Hierarchize, so this test does not reach the copy in DescendantsFunDef,
+  # which is for compilers that ask Descendants itself for a mutable list.
   it "should not change the cached descendants when a function sorts them" do
     descendants = "Descendants([Customers].[USA].[OR], [Customers].[City], SELF_AND_BEFORE)"
     sorted_first = "Hierarchize(#{descendants}, POST).Item(0).Name"
