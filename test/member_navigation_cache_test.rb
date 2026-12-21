@@ -67,6 +67,22 @@ describe "Member navigation" do
     assert_equal [%w(M), %w(S)], result.values
   end
 
+  # The count and the sum are evaluated in the context of the row before the iteration of the set, so they depend on
+  # Gender, although the set sets Gender.
+  it "should evaluate Descendants of a TopCount or TopSum item with a count or sum which depends on the set hierarchy" do
+    genders = "{[Gender].[F], [Gender].[M]}"
+    iif_female = "IIf([Gender].CurrentMember IS [Gender].[F]"
+    result = @olap.execute <<~MDX
+      WITH MEMBER [Measures].[Count] AS 'Descendants(BottomCount(#{genders},
+        #{iif_female}, 2, 1)).Item(0), [Gender].[Gender]).Item(0).Name'
+      MEMBER [Measures].[Sum] AS 'Descendants(Tail(TopSum(#{genders},
+        #{iif_female}, 1000000, 1), [Measures].[Unit Sales])).Item(0), [Gender].[Gender]).Item(0).Name'
+      SELECT {[Measures].[Count], [Measures].[Sum]} ON COLUMNS, [Gender].[Gender].Members ON ROWS
+      FROM [Sales]
+    MDX
+    assert_equal [%w(F F), %w(M M)], result.values
+  end
+
   # Hierarchize sorts the list of its set argument in place. Tail returns its input list unchanged, so Hierarchize gets
   # the list which Descendants returns. The other formula reads the same Descendants list from the cache.
   it "should not change the cached descendants when a function sorts them" do

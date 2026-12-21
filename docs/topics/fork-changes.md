@@ -422,7 +422,9 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   does the same. `Existing` also depends on the dependencies of its set
   argument. `Rank` with a sort key also depends on its set, which only its
   sort calculation evaluates. `Generate` of strings also depends on its
-  separator.
+  separator. `TopCount`, `BottomCount`, `TopPercent`, `TopSum` and similar
+  functions keep the dependencies of their count, percentage or sum on the
+  hierarchies of the set, because they evaluate it before the iteration.
 - **`HierarchyDependentFunction`** (new interface, `mondrian.spi`) — a
   user-defined function implements it to declare the hierarchies that its
   result depends on. `UdfResolver` depends on all hierarchies for any other

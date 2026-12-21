@@ -178,8 +178,10 @@ class TopBottomCountFunDef extends FunDefBase {
         }
       }
 
+      // PATCH: The count is evaluated before the iteration of the set, so it keeps the dependencies on the hierarchies
+      // of the set.
       public boolean dependsOn( Hierarchy hierarchy ) {
-        return anyDependsButFirst( getCalcs(), hierarchy );
+        return anyDependsButFirst( getCalcs(), hierarchy ) || integerCalc.dependsOn( hierarchy );
       }
 
       private boolean hasHighCardDimension( TupleList l ) {
