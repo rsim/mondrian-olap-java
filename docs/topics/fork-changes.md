@@ -483,7 +483,9 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   as a list or with `evaluate`, such as `IIf`, gets a copy, because a function
   such as `Tail` returns its input list unchanged, and `Hierarchize` then
   sorts it in place. A caller which iterates the set with `evaluateIterable`,
-  such as `Count`, gets the cached list itself. `Sum`,
+  such as `Count`, gets the cached list itself. A shared set is cached as a
+  list, because `Count` would otherwise cache a lazy iterable, which `Sum`
+  evaluates again for each use. `Sum`,
   `Avg` and `Aggregate` read the set as a list, so they get a copy, which
   costs less than the evaluation of their value for each tuple. The result of
   an expression which names a named set or a set parameter, such as `{[S]}`

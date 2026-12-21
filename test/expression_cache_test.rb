@@ -48,6 +48,16 @@ describe "Expression cache" do
     assert_equal [expected_average, expected_evaluations], [average, evaluations]
   end
 
+  # Count reads the set with evaluateIterable, and Filter of a CrossJoin can return a lazy iterable, which Sum would
+  # evaluate again.
+  it "should evaluate identical set expressions of a formula once when Count reads the set first" do
+    set = "Filter(CrossJoin([Customers].[City].Members, {[Gender].[F]}), [Measures].[Has Sales] = 1)"
+    _count, evaluations = value_and_condition_evaluations("Count(#{set}) + Sum(#{set}, [Measures].[Unit Sales])")
+    _sum, expected_evaluations = value_and_condition_evaluations("Sum(#{set}, [Measures].[Unit Sales])")
+    refute_equal 0, expected_evaluations
+    assert_equal expected_evaluations, evaluations
+  end
+
   # Both Count calls have the same set expression. The set has the same member twice, so the context of the two
   # evaluations differs only in the iteration position.
   it "should evaluate an identical set expression with the current ordinal of a named set in each aggregate" do

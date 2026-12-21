@@ -89,10 +89,16 @@ public class CacheFunDef extends FunDefBase {
         // copied, and it keeps its own cache entry, as before the shared keys.
         final boolean set = call.getType() instanceof SetType;
         final boolean copy = set && !namesNamedSet(exp);
-        // PATCH: Identical expressions share the results, see cacheKey.
-        final ExpCacheDescriptor cacheDescriptor =
-                new ExpCacheDescriptor(
-                    exp, compiler, !set || copy ? cacheKey(exp, compiler) : exp);
+        // PATCH: Identical expressions share the results, see cacheKey. A
+        // shared set is cached as a list: a caller such as Count would
+        // otherwise cache a lazy iterable, which a caller such as Sum
+        // evaluates again for each use.
+        final ExpCacheDescriptor cacheDescriptor = copy
+            ? new ExpCacheDescriptor(
+                exp, compiler.compileList(exp), compiler.getEvaluator(),
+                cacheKey(exp, compiler))
+            : new ExpCacheDescriptor(
+                exp, compiler, set ? exp : cacheKey(exp, compiler));
         if (set) {
             return new GenericIterCalc(call) {
                 // PATCH: A caller which reads the set with evaluate, such as
