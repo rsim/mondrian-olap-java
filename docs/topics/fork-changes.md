@@ -450,7 +450,9 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   member which redefines a cube calculated member, and a visual total and the
   member which it wraps. A role with a partial rollup creates a new
   `LimitedRollupMember` object on each read of a member, so the key compares
-  such a member by the member which it wraps.
+  such a member by the member which it wraps. With
+  `mondrian.rolap.EnableRolapCubeMemberCache=false` the member readers create
+  new member objects on each read, so fewer keys match.
 - **Shared `Cache()` results** — `CacheFunDef` identifies its expression by
   the cube, the MDX text and the members and named sets which the text names,
   compared by identity (`ExpCacheDescriptor#getCacheKey`). A query calculated
