@@ -8,16 +8,9 @@ require_relative "test_helper"
 # operand only while the cell reader has pending cell requests. When all
 # cells are loaded, AND and OR short-circuit.
 describe "AND and OR operator short-circuit" do
-  # Counts the calls of the CountedValue function.
-  module ShortCircuitTestCountedValueCalls
-    @count = 0
-
-    class << self
-      attr_accessor :count
-    end
-  end
-
   before(:all) do
+    # Counts the calls of the CountedValue function. The block of define_method keeps the local variable.
+    counted_value_calls = @counted_value_calls = [0]
     schema = define_schema do
       cube 'Sales' do
         table 'sales_fact_1997'
@@ -34,8 +27,8 @@ describe "AND and OR operator short-circuit" do
         ruby do
           parameters :numeric
           returns :numeric
-          def call(value)
-            ShortCircuitTestCountedValueCalls.count += 1
+          define_method(:call) do |value|
+            counted_value_calls[0] += 1
             value
           end
         end
@@ -59,8 +52,8 @@ describe "AND and OR operator short-circuit" do
   def counted_gender_values(formula)
     # The first execution loads the cells, the second execution reads them from the cache.
     gender_values(formula)
-    ShortCircuitTestCountedValueCalls.count = 0
-    [gender_values(formula), ShortCircuitTestCountedValueCalls.count]
+    @counted_value_calls[0] = 0
+    [gender_values(formula), @counted_value_calls[0]]
   end
 
   it "should not evaluate the second AND operand when the first is false and the cells are cached" do
@@ -86,8 +79,8 @@ describe "AND and OR operator short-circuit" do
   it "should load the cells of both AND operands in the first evaluation pass" do
     @olap.flush_schema_cache
     formula = "IIf([Measures].[Unit Sales] < 0 AND CountedValue([Measures].[Store Sales]) > 0, 1, 0)"
-    ShortCircuitTestCountedValueCalls.count = 0
+    @counted_value_calls[0] = 0
     assert_equal [0, 0], gender_values(formula)
-    assert_equal 2, ShortCircuitTestCountedValueCalls.count
+    assert_equal 2, @counted_value_calls[0]
   end
 end
