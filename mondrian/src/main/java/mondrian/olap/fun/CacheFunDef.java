@@ -160,6 +160,15 @@ public class CacheFunDef extends FunDefBase {
     }
 
     /**
+     * Returns whether one of the expressions uses the position of a named
+     * set, see usesNamedSetPosition(Exp).
+     */
+    // PATCH: A new method of the Cache() key.
+    public static boolean usesNamedSetPosition(List<Exp> exps) {
+        return new NamedSetStateFinder(exps, false).found;
+    }
+
+    /**
      * Returns whether the expression uses the position of a named set, see
      * usesNamedSetPosition, or a set alias. The MDX text names a set alias
      * ({...} AS name) by its name, and two formulas can define an alias with
@@ -201,6 +210,18 @@ public class CacheFunDef extends FunDefBase {
         NamedSetStateFinder(Exp exp, boolean includeSetAliases) {
             this.includeSetAliases = includeSetAliases;
             exp.accept(this);
+        }
+
+        // One finder for several expressions follows each named formula
+        // once.
+        NamedSetStateFinder(List<Exp> exps, boolean includeSetAliases) {
+            this.includeSetAliases = includeSetAliases;
+            for (Exp exp : exps) {
+                if (found) {
+                    break;
+                }
+                exp.accept(this);
+            }
         }
 
         public Object visit(ResolvedFunCall call) {

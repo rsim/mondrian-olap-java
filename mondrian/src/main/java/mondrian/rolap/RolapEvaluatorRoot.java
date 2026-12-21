@@ -194,22 +194,19 @@ class RolapEvaluatorRoot {
   }
 
   private boolean usesNamedSetPosition() {
+    final List<Exp> exps = new ArrayList<Exp>();
     for ( Formula formula : query.getFormulas() ) {
-      if ( CacheFunDef.usesNamedSetPosition( formula.getExpression() ) ) {
-        return true;
-      }
+      exps.add( formula.getExpression() );
     }
     for ( NamedSet namedSet : cube.getNamedSets() ) {
-      if ( CacheFunDef.usesNamedSetPosition( namedSet.getExp() ) ) {
-        return true;
-      }
+      exps.add( namedSet.getExp() );
     }
     for ( Member member : cube.getSchemaReader( connection.getRole() ).getCalculatedMembers() ) {
-      if ( member.getExpression() != null && CacheFunDef.usesNamedSetPosition( member.getExpression() ) ) {
-        return true;
+      if ( member.getExpression() != null ) {
+        exps.add( member.getExpression() );
       }
     }
-    return false;
+    return CacheFunDef.usesNamedSetPosition( exps );
   }
 
   // PATCH: A new method of the calculated member cache.
