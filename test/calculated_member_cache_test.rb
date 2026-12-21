@@ -259,4 +259,59 @@ describe "Calculated member cache" do
       MDX
     end
   end
+
+  # With a partial rollup, the member reader returns a new LimitedRollupMember object for USA on each read.
+  describe "with a role with a partial rollup" do
+    before(:all) do
+      schema = define_schema do
+        cube 'Sales' do
+          table 'sales_fact_1997'
+          dimension 'Store', foreign_key: 'store_id' do
+            hierarchy has_all: true, all_member_name: 'All Stores', primary_key: 'store_id' do
+              table 'store'
+              level 'Store Country', column: 'store_country', unique_members: true
+              level 'Store State', column: 'store_state', unique_members: true
+            end
+          end
+          dimension 'Gender', foreign_key: 'customer_id' do
+            hierarchy has_all: true, all_member_name: 'All Genders', primary_key: 'customer_id' do
+              table 'customer'
+              level 'Gender', column: 'gender', unique_members: true
+            end
+          end
+          measure 'Unit Sales', column: 'unit_sales', aggregator: 'sum'
+        end
+        role 'California' do
+          schema_grant access: 'none' do
+            cube_grant cube: 'Sales', access: 'all' do
+              hierarchy_grant hierarchy: '[Store]', access: 'custom', rollup_policy: 'partial' do
+                member_grant member: '[Store].[USA].[CA]', access: 'all'
+              end
+            end
+          end
+        end
+      end
+      @role_olap = Mondrian::OLAP::Connection.create(CONNECTION_PARAMS.except(:catalog).merge(schema: schema))
+      @role_olap.role_name = 'California'
+    end
+
+    after(:all) do
+      @role_olap.close
+    end
+
+    # The Gender condition makes the Filter set depend on Gender, so the Filter reads the countries for each column.
+    it "should reuse the value of a calculated measure for a new object of the same member" do
+      result = @role_olap.execute(<<~MDX, profiling: true)
+        WITH MEMBER [Measures].[Store Name] AS '[Store].CurrentMember.Name'
+        MEMBER [Measures].[m] AS
+          'Count(Filter([Store].[Store Country].Members, Len([Measures].[Store Name]) > 0 AND
+            Len([Gender].CurrentMember.Name) > 0))'
+        SELECT [Gender].[Gender].Members ON COLUMNS
+        FROM [Sales]
+        WHERE [Measures].[m]
+      MDX
+      evaluations = result.profiling_timing_string[/\[Measures\]\.\[Store Name\] invoked (\d+) times/, 1].to_i
+      assert_equal [[1, 1], 1], [result.values, evaluations]
+    end
+  end
 end

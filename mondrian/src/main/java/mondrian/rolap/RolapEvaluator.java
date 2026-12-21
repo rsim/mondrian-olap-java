@@ -1063,6 +1063,8 @@ public class RolapEvaluator implements Evaluator {
   // lookup in each cache map and again for the put of a missing result. The key compares the members by identity,
   // because members with the same unique name are equal: members with the same name under one parent, a query
   // calculated member which redefines a cube calculated member, and a visual total and the member which it wraps.
+  // A role with a partial rollup creates a new LimitedRollupMember object on each read of a member, so the key
+  // compares such a member by the member which it wraps.
   private static final class ExpResultCacheKey {
     private final Object cacheKey;
     private final Member[] members;
@@ -1075,7 +1077,7 @@ public class RolapEvaluator implements Evaluator {
       this.aggregationLists = aggregationLists;
       int hash = cacheKey.hashCode();
       for ( Member member : members ) {
-        hash = 31 * hash + System.identityHashCode( member );
+        hash = 31 * hash + memberHash( member );
       }
       this.hash = 31 * hash + ( aggregationLists == null ? 0 : aggregationLists.hashCode() );
     }
@@ -1098,11 +1100,24 @@ public class RolapEvaluator implements Evaluator {
         return false;
       }
       for ( int i = 0; i < members.length; i++ ) {
-        if ( members[i] != that.members[i] ) {
+        if ( !sameMember( members[i], that.members[i] ) ) {
           return false;
         }
       }
       return cacheKey.equals( that.cacheKey ) && Objects.equals( aggregationLists, that.aggregationLists );
+    }
+
+    private static int memberHash( Member member ) {
+      if ( member instanceof RolapHierarchy.LimitedRollupMember ) {
+        return 31 * System.identityHashCode( ( (RolapHierarchy.LimitedRollupMember) member ).member ) + 1;
+      }
+      return System.identityHashCode( member );
+    }
+
+    private static boolean sameMember( Member member, Member other ) {
+      return member == other
+        || member instanceof RolapHierarchy.LimitedRollupMember && other instanceof RolapHierarchy.LimitedRollupMember
+        && ( (RolapHierarchy.LimitedRollupMember) member ).member == ( (RolapHierarchy.LimitedRollupMember) other ).member;
     }
   }
 
