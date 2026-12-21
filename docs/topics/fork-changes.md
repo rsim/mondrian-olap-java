@@ -405,11 +405,11 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   `RolapCubeMember#getPropertyValue` passes the looked up property to
   `RolapMemberBase`, when the member class does not override
   `getPropertyValue` (`RolapMemberBase#hasBasePropertyValues`).
-- **Dependency fixes** — `NamedSet.Current`, `NamedSet.CurrentOrdinal` and
-  `AS` depend on all hierarchies, because their result depends on the
-  iteration position of the named set. `ParallelPeriod(<Level>)` depends on
-  all hierarchies when the level's hierarchy is not known at compile time
-  (e.g. `Levels("...")`), because it then reads the current member of that
+- **Dependency fixes** — `NamedSet.Current` and `NamedSet.CurrentOrdinal`
+  depend on all hierarchies, because their result depends on the iteration
+  position of the named set. `ParallelPeriod(<Level>)` depends on all
+  hierarchies when the level's hierarchy is not known at compile time (e.g.
+  `Levels("...")`), because it then reads the current member of that
   hierarchy. `PeriodsToDate(<Level>)` does the same. `Existing` also depends
   on the dependencies of its set argument.
 - **`HierarchyDependentFunction`** (new interface, `mondrian.spi`) — a
