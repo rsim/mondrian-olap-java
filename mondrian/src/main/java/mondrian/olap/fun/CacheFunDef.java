@@ -74,21 +74,27 @@ public class CacheFunDef extends FunDefBase {
         final ExpCacheDescriptor cacheDescriptor =
                 new ExpCacheDescriptor(exp, compiler, cacheKey(exp, compiler));
         if (call.getType() instanceof SetType) {
-            // PATCH: Identical expressions share the cached list, so each
-            // call returns a copy. A function such as Tail returns its input
-            // list unchanged, and Hierarchize then sorts that list in place.
-            // The list of a named set sets the position of the named set
-            // while the caller iterates it, and a copy would not. An
-            // expression which names a named set, such as {[S]} or Tail([S]),
-            // can return that list, so its result is not copied.
+            // PATCH: Identical expressions share the cached list, so a caller
+            // which reads it as a list gets a copy. A function such as Tail
+            // returns its input list unchanged, and Hierarchize then sorts
+            // that list in place. A caller which only iterates the set, such
+            // as Count or Sum, gets the cached list itself. The list of a
+            // named set sets the position of the named set while the caller
+            // iterates it, and a copy would not. An expression which names a
+            // named set, such as {[S]} or Tail([S]), can return that list,
+            // so its result is not copied.
             final boolean copy = !namesNamedSet(exp);
             return new GenericIterCalc(call) {
                 public Object evaluate(Evaluator evaluator) {
-                    final Object result =
-                        evaluator.getCachedResult(cacheDescriptor);
-                    return copy && result instanceof TupleList
-                        ? ((TupleList) result).cloneList(-1)
-                        : result;
+                    return evaluator.getCachedResult(cacheDescriptor);
+                }
+
+                public TupleList evaluateList(Evaluator evaluator) {
+                    final Object result = evaluate(evaluator);
+                    if (copy && result instanceof TupleList) {
+                        return ((TupleList) result).cloneList(-1);
+                    }
+                    return super.evaluateList(evaluator);
                 }
 
                 public Calc[] getCalcs() {

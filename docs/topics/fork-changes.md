@@ -459,22 +459,24 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   member can redefine a cube calculated member with the same name, and members
   with the same name under one parent have the same unique name. Identical
   expressions share the cached result, for example the set of
-  `Sum(Filter(...)) / Count(Filter(...))`. Each call returns a copy of a
-  cached list, because a function such as `Tail` returns its input list
-  unchanged, and `Hierarchize` then sorts it in place. The result of an
-  expression which names a named set, such as `{[S]}` or `Tail([S], 10)`, is
-  not copied: it can be the list of the named set, which sets the position of
-  the named set while the caller iterates it, and a copy would not. Such a
-  result can still be sorted in place by `Hierarchize(Tail(Cache(...)))`.
-  `Cache()` does not cache an expression with the `CurrentOrdinal` or the
-  `Current` tuple of a named set, also in the formula of a calculated member
-  which it names. Such an expression has another value in each iteration
-  position, which the cache key does not have: `Filter` and similar functions
-  remove the hierarchies of their set from the dependencies, also from the
-  dependency on all hierarchies which stands for the position. An expression
-  with a set alias (`{...} AS name`) keeps the expression object as its key,
-  because the MDX text names an alias only by its name, and two formulas can
-  define an alias with the same name for other sets.
+  `Sum(Filter(...)) / Count(Filter(...))`. A caller which reads a cached list
+  as a list gets a copy, because a function such as `Tail` returns its input
+  list unchanged, and `Hierarchize` then sorts it in place. A caller which
+  only iterates the set, such as `Count` or `Sum`, gets the cached list
+  itself. The result of an expression which names a named set, such as `{[S]}`
+  or `Tail([S], 10)`, is not copied: it can be the list of the named set,
+  which sets the position of the named set while the caller iterates it, and a
+  copy would not. Such a result can still be sorted in place by
+  `Hierarchize(Tail(Cache(...)))`. `Cache()` does not cache an expression with
+  the `CurrentOrdinal` or the `Current` tuple of a named set, also in the
+  formula of a calculated member which it names. Such an expression has
+  another value in each iteration position, which the cache key does not have:
+  `Filter` and similar functions remove the hierarchies of their set from the
+  dependencies, also from the dependency on all hierarchies which stands for
+  the position. An expression with a set alias (`{...} AS name`) keeps the
+  expression object as its key, because the MDX text names an alias only by
+  its name, and two formulas can define an alias with the same name for other
+  sets.
 - **Cached `Descendants`** — `DescendantsFunDef` of a member caches its
   result within the query with the same key as `Cache()`, so
   `Filter(Descendants([Issue].CurrentHierarchyMember, [Issue].[Issue]), ...)`
