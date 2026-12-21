@@ -15,6 +15,7 @@ import mondrian.calc.impl.GenericIterCalc;
 import mondrian.mdx.MdxVisitorImpl;
 import mondrian.mdx.MemberExpr;
 import mondrian.mdx.NamedSetExpr;
+import mondrian.mdx.ParameterExpr;
 import mondrian.mdx.ResolvedFunCall;
 import mondrian.olap.*;
 import mondrian.olap.type.SetType;
@@ -187,17 +188,23 @@ public class CacheFunDef extends FunDefBase {
     }
 
     // PATCH: A new method of the Cache() copy.
+    // A set parameter can return the list of a named set, for example its
+    // default value.
     private static boolean namesNamedSet(Exp exp) {
         for (Object namedObject : new NamedSetStateFinder(exp, false).namedObjects) {
-            if (namedObject instanceof NamedSet) {
+            if (namedObject instanceof NamedSet
+                || namedObject instanceof Parameter
+                && ((Parameter) namedObject).getType() instanceof SetType)
+            {
                 return true;
             }
         }
         return false;
     }
 
-    // The finder follows the formulas of the calculated members and the
-    // definitions of the named sets which the expression names, each once.
+    // The finder follows the formulas of the calculated members, the
+    // definitions of the named sets and the default values of the parameters
+    // which the expression names, each once.
     // It does not find a calculated member which the expression reaches only
     // through the current member of a hierarchy or through StrToMember.
     // It collects the members and named sets which the expression
@@ -271,6 +278,16 @@ public class CacheFunDef extends FunDefBase {
             if (member.isCalculated()) {
                 follow(member, member.getExpression());
             }
+            return null;
+        }
+
+        // ParameterExpr does not visit the default value of its parameter.
+        public Object visit(ParameterExpr parameterExpr) {
+            final Parameter parameter = parameterExpr.getParameter();
+            if (followDepth == 0) {
+                namedObjects.add(parameter);
+            }
+            follow(parameter, parameter.getDefaultExp());
             return null;
         }
 

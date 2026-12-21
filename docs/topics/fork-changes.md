@@ -474,10 +474,12 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   list unchanged, and `Hierarchize` then sorts it in place. A caller which
   iterates the set, such as `Count`, gets the cached list itself. `Sum`,
   `Avg` and `Aggregate` read the set as a list, so they get a copy, which
-  costs less than the evaluation of their value for each tuple. The result of an expression which names a named set, such as `{[S]}`
+  costs less than the evaluation of their value for each tuple. The result of
+  an expression which names a named set or a set parameter, such as `{[S]}`
   or `Tail([S], 10)`, is not copied: it can be the list of the named set,
   which sets the position of the named set while the caller iterates it, and a
-  copy would not. Such a result keeps its own cache entry, so
+  copy would not. A set parameter can return the list of a named set, for
+  example its default value. Such a result keeps its own cache entry, so
   `Hierarchize(Tail(Cache(...)))` can sort it in place only within that entry.
   `Cache()` does not cache an expression with the `CurrentOrdinal` or the
   `Current` tuple of a named set, also in the formula of a calculated member

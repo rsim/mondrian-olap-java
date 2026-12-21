@@ -90,6 +90,17 @@ describe "Expression cache" do
     assert_equal 1, result.values.first
   end
 
+  # The default value of the set parameter is the list of the named set, which sets the position while Sum iterates it.
+  it "should keep the position of a named set which a set parameter returns" do
+    result = @olap.execute <<~MDX
+      WITH SET [Genders] AS '{[Gender].[F], [Gender].[M]}'
+      MEMBER [Measures].[Ordinals] AS 'Sum(Parameter("Genders", [Gender], [Genders]), [Genders].CurrentOrdinal)'
+      SELECT {[Measures].[Ordinals]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    assert_equal 1, result.values.first
+  end
+
   # Filter sets the Gender member of its set, so only the position distinguishes the evaluations of its set argument.
   %w(CurrentOrdinal\ =\ 1 Current.Name\ =\ "M").each do |condition|
     it "should evaluate a filter with the named set #{condition[/\A\w+/]} in each iteration position" do
