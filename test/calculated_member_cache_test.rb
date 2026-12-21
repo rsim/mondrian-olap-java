@@ -174,6 +174,13 @@ describe "Calculated member cache" do
     assert_equal [[[0, 1], [1, 1]], 4], gender_by_marital_status_values(formula)
   end
 
+  # The set of the Rank depends on Marital Status, which the member and the sort key do not use.
+  it "should evaluate Rank with the dependencies of its set argument" do
+    formula = 'Rank([Gender].[M], Filter([Gender].[Gender].Members, [Marital Status].CurrentMember.Name = "S" OR ' \
+      '[Gender].CurrentMember.Name = "M"), IIf([Gender].CurrentMember.Name = "M", 1, 2))'
+    assert_equal [[[1, 2], [1, 2]], 4], gender_by_marital_status_values(formula)
+  end
+
   it "should evaluate a named set current tuple for each iteration position" do
     result = @olap.execute <<~MDX
       WITH SET [Genders] AS '{[Gender].[F], [Gender].[M]}'

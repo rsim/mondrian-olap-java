@@ -415,7 +415,8 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   hierarchy is not known at compile time (e.g. `Levels("...")`), because it
   then reads the current member of that hierarchy. `PeriodsToDate(<Level>)`
   does the same. `Existing` also depends on the dependencies of its set
-  argument.
+  argument. `Rank` with a sort key also depends on its set, which only its
+  sort calculation evaluates.
 - **`HierarchyDependentFunction`** (new interface, `mondrian.spi`) — a
   user-defined function implements it to declare the hierarchies that its
   result depends on. `UdfResolver` depends on all hierarchies for any other

@@ -185,7 +185,8 @@ public class RankFunDef extends FunDefBase {
 
     public Rank3TupleCalc( ResolvedFunCall call, TupleCalc tupleCalc, Calc sortCalc,
         ExpCacheDescriptor cacheDescriptor, boolean cacheResult ) {
-      super( call, new Calc[] { tupleCalc, sortCalc } );
+      // PATCH: The rank also depends on the set, which only the sort calculation evaluates.
+      super( call, new Calc[] { tupleCalc, sortCalc, cacheDescriptor.getCalc() } );
       this.tupleCalc = tupleCalc;
       this.sortCalc = sortCalc;
       this.cacheDescriptor = cacheDescriptor;
@@ -267,7 +268,8 @@ public class RankFunDef extends FunDefBase {
 
     public Rank3MemberCalc( ResolvedFunCall call, MemberCalc memberCalc, Calc sortCalc,
         ExpCacheDescriptor cacheDescriptor, boolean cacheResult ) {
-      super( call, new Calc[] { memberCalc, sortCalc } );
+      // PATCH: The rank also depends on the set, which only the sort calculation evaluates.
+      super( call, new Calc[] { memberCalc, sortCalc, cacheDescriptor.getCalc() } );
       this.memberCalc = memberCalc;
       this.sortCalc = sortCalc;
       this.cacheDescriptor = cacheDescriptor;
