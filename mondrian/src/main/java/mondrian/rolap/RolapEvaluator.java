@@ -1063,7 +1063,7 @@ public class RolapEvaluator implements Evaluator {
     // RolapEvaluatorRoot.isNamedSetPositionUsed.
     final Object cacheKey = root.isNamedSetPositionUsed() ? descriptor.getExp() : descriptor.getCacheKey();
     // See MONDRIAN-2713
-    return new ExpResultCacheKey( cacheKey, members, includeAggregationList ? aggregationLists : null );
+    return new ExpResultCacheKey( cacheKey, members, includeAggregationList ? aggregationLists : null, nonEmpty );
   }
 
   // PATCH: Key of the expression result cache which computes its hash once. A list key computed the hash for the
@@ -1077,13 +1077,19 @@ public class RolapEvaluator implements Evaluator {
     private final Object cacheKey;
     private final Member[] members;
     private final List<List<List<Member>>> aggregationLists;
+    // An expression which depends on all hierarchies has the same members in both modes, but in non-empty mode a
+    // function such as Descendants can return only the non-empty members.
+    private final boolean nonEmpty;
     private final int hash;
 
-    private ExpResultCacheKey( Object cacheKey, Member[] members, List<List<List<Member>>> aggregationLists ) {
+    private ExpResultCacheKey( Object cacheKey, Member[] members, List<List<List<Member>>> aggregationLists,
+        boolean nonEmpty ) {
       this.cacheKey = cacheKey;
       this.members = members;
       this.aggregationLists = aggregationLists;
-      int hash = cacheKey.hashCode();
+      this.nonEmpty = nonEmpty;
+      int hash = nonEmpty ? 1 : 0;
+      hash = 31 * hash + cacheKey.hashCode();
       for ( Member member : members ) {
         hash = 31 * hash + memberHash( member );
       }
@@ -1104,7 +1110,7 @@ public class RolapEvaluator implements Evaluator {
         return false;
       }
       final ExpResultCacheKey that = (ExpResultCacheKey) other;
-      if ( hash != that.hash || members.length != that.members.length ) {
+      if ( hash != that.hash || nonEmpty != that.nonEmpty || members.length != that.members.length ) {
         return false;
       }
       for ( int i = 0; i < members.length; i++ ) {

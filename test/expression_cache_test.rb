@@ -90,6 +90,22 @@ describe "Expression cache" do
     assert_equal 1, result.values.first
   end
 
+  # The member argument depends on all hierarchies, so the cache key has the same members in both modes. In non-empty
+  # mode NonEmptyCrossJoin reads only the customers with sales in the slicer month.
+  it "should evaluate identical set expressions in non-empty mode separately" do
+    customer = '"[Customers].[USA].[WA].[Bremerton]"'
+    descendants = "Cache(Descendants(StrToMember(IIf([Measures].[Unit Sales] > 0 OR [Measures].CurrentMember.Name = \"x\", " \
+      "#{customer}, #{customer})), [Customers].[Name]))"
+    result = @olap.execute <<~MDX
+      WITH MEMBER [Measures].[Counts] AS 'Count(NonEmptyCrossJoin(#{descendants}, {[Gender].[F]})) * 1000 +
+        Count(#{descendants})'
+      SELECT {[Measures].[Counts]} ON COLUMNS
+      FROM [Sales]
+      WHERE [Time].[1997].[Q1].[1]
+    MDX
+    assert_equal 30091, result.values.first
+  end
+
   # The default value of the set parameter is the list of the named set, which sets the position while Sum iterates it.
   it "should keep the position of a named set which a set parameter returns" do
     result = @olap.execute <<~MDX

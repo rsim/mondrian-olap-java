@@ -466,7 +466,10 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   member which redefines a cube calculated member, and a visual total and the
   member which it wraps. A role with a partial rollup creates a new
   `LimitedRollupMember` object on each read of a member, so the key compares
-  such a member by the member which it wraps. With
+  such a member by the member which it wraps. The key also has the non-empty
+  mode: an expression which depends on all hierarchies has the same members
+  in both modes, but in non-empty mode `Descendants` can return only the
+  non-empty members. With
   `mondrian.rolap.EnableRolapCubeMemberCache=false` the member readers create
   new member objects on each read, so fewer keys match.
 - **Shared `Cache()` results** — `CacheFunDef` identifies its expression by
