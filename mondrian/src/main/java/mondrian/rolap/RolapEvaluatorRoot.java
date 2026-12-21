@@ -290,6 +290,9 @@ class RolapEvaluatorRoot {
     final List<Exp> exps = new ArrayList<Exp>();
     for ( Formula formula : query.getFormulas() ) {
       exps.add( formula.getExpression() );
+      if ( formula.isMember() ) {
+        addFormatExp( exps, formula.getMdxMember() );
+      }
     }
     // An axis can read the position of a named set, for example in Generate, while a cached result skips the side
     // effects of an expression on the position, such as Item of the named set.
@@ -311,9 +314,19 @@ class RolapEvaluatorRoot {
         if ( member.getExpression() != null ) {
           exps.add( member.getExpression() );
         }
+        addFormatExp( exps, member );
       }
     }
     return CacheFunDef.usesNamedSetPosition( exps );
+  }
+
+  // PATCH: The format expression of a calculated member is evaluated in the context of the cell, so it can read the
+  // position of a named set as the formula does.
+  private static void addFormatExp( List<Exp> exps, Member member ) {
+    final Object formatExp = member.getPropertyValue( Property.FORMAT_EXP_PARSED.name );
+    if ( formatExp instanceof Exp ) {
+      exps.add( (Exp) formatExp );
+    }
   }
 
   // PATCH: A new method of the calculated member cache.

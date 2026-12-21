@@ -441,8 +441,8 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   for example while `TopCount` evaluates its sort expression. A formula can
   also read the position through the current member of a hierarchy or through
   `StrToMember`, which this check does not follow, so a query whose formulas,
-  axes, slicer, named sets or cube calculated members use the position of a
-  named set does not use the cache
+  format expressions, axes, slicer, named sets or cube calculated members use
+  the position of a named set does not use the cache
   (`RolapEvaluatorRoot#isCalculatedMemberCacheUsable`). An axis can read the
   position while a cached result skips the side effects of an expression on
   the position, such as `Item` of the named set.

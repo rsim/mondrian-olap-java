@@ -105,6 +105,19 @@ describe "Member navigation" do
     assert_equal [131558, 131558], result.values.flatten
   end
 
+  # Only the format expression reads the position of the named set, so the query check also reads format expressions.
+  it "should evaluate Descendants of a named set item in a format expression in each position" do
+    result = @olap.execute <<~MDX
+      WITH SET [S] AS '{[Gender].[F], [Gender].[M]}'
+      MEMBER [Measures].[One] AS '1', FORMAT_STRING =
+        IIf(Generate([S], Filter(Descendants([S].Item(0), [Gender].[Gender]), [S].CurrentOrdinal = 0), ALL).Count = 2,
+          "0.00", "0.0")
+      SELECT {[Measures].[One]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    assert_equal ["1.00"], result.formatted_values
+  end
+
   # The result of an expression which names a named set is not copied, so two such Cache() expressions do not share it.
   it "should not change the Cache() list of another formula with a named set when a function sorts it" do
     result = @olap.execute(<<~MDX).values
