@@ -131,10 +131,10 @@ describe "Calculated member cache" do
     assert_equal [[%w(F F), %w(M M)], 2], gender_by_marital_status_values("DeclaredMemberName([Gender].CurrentMember)")
   end
 
-it "should evaluate a set function which declares its dependencies once for each member of its argument hierarchies" do
-  formula = "DeclaredMemberSet([Gender].CurrentMember).Item(0).Name"
-  assert_equal [[%w(F F), %w(M M)], 2], gender_by_marital_status_values(formula)
-end
+  it "should evaluate a set function which declares its dependencies once for each member of its argument hierarchies" do
+    formula = "DeclaredMemberSet([Gender].CurrentMember).Item(0).Name"
+    assert_equal [[%w(F F), %w(M M)], 2], gender_by_marital_status_values(formula)
+  end
 
   it "should evaluate a formula with a cell value for each cell" do
     formula = %q([Gender].CurrentMember.Name || [Measures].[Unit Sales])
