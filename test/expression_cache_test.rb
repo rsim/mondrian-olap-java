@@ -9,13 +9,17 @@ describe "Expression cache" do
     @properties = Java::mondrian.olap.MondrianProperties.instance
     @native_filter_before = @properties.EnableNativeFilter.get
     # A native filter evaluates the condition in SQL, then the profiling timing does not count the evaluations.
-    # The connection reads the property when it is created.
+    # The schema reads the property when it is created, so the pooled schema is created again.
     @properties.EnableNativeFilter.set(false)
+    create_olap_connection
+    @olap.flush_schema
+    @olap.close
     create_olap_connection
   end
 
   after(:all) do
     @properties.EnableNativeFilter.set(@native_filter_before)
+    @olap.flush_schema
     @olap.close
   end
 
@@ -40,6 +44,7 @@ describe "Expression cache" do
       value_and_condition_evaluations("Sum(#{cities_with_sales}, [Measures].[Unit Sales]) / Count(#{cities_with_sales})")
     expected_average, expected_evaluations =
       value_and_condition_evaluations("Avg(#{cities_with_sales}, [Measures].[Unit Sales])")
+    refute_equal 0, expected_evaluations
     assert_equal [expected_average, expected_evaluations], [average, evaluations]
   end
 
