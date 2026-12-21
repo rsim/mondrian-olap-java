@@ -234,9 +234,13 @@ public class RolapCubeLevel extends RolapLevel {
             BaseCubeKeyColumn baseCubeColumn =
                 baseCubeKeyColumns.get(baseCube);
             if (baseCubeColumn == null || !baseCubeColumn.isCurrent()) {
+                // The dimensions are read before the lookup, so that a
+                // concurrent createDimension makes the missing column stale.
+                final Dimension[] baseCubeDimensions = baseCube.getDimensions();
                 RolapCubeLevel lvl = baseCube.findBaseCubeLevel(this);
                 baseCubeColumn = new BaseCubeKeyColumn(
-                    baseCube, lvl == null ? null : lvl.getStarKeyColumn());
+                    baseCube, lvl == null ? null : lvl.getStarKeyColumn(),
+                    baseCubeDimensions);
                 baseCubeKeyColumns.put(baseCube, baseCubeColumn);
             }
             lastBaseCubeKeyColumn = baseCubeColumn;
@@ -263,10 +267,13 @@ public class RolapCubeLevel extends RolapLevel {
         // looked up again when the array changes.
         private final Dimension[] baseCubeDimensions;
 
-        private BaseCubeKeyColumn(RolapCube baseCube, RolapStar.Column column) {
+        private BaseCubeKeyColumn(
+            RolapCube baseCube, RolapStar.Column column,
+            Dimension[] baseCubeDimensions)
+        {
             this.baseCube = baseCube;
             this.column = column;
-            this.baseCubeDimensions = baseCube.getDimensions();
+            this.baseCubeDimensions = baseCubeDimensions;
         }
 
         private boolean isCurrent() {
