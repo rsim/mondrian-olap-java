@@ -291,6 +291,14 @@ class RolapEvaluatorRoot {
     for ( Formula formula : query.getFormulas() ) {
       exps.add( formula.getExpression() );
     }
+    // An axis can read the position of a named set, for example in Generate, while a cached result skips the side
+    // effects of an expression on the position, such as Item of the named set.
+    for ( QueryAxis axis : query.getAxes() ) {
+      exps.add( axis.getSet() );
+    }
+    if ( query.getSlicerAxis() != null ) {
+      exps.add( query.getSlicerAxis().getSet() );
+    }
     final NamedSet[] cubeNamedSets = cube.getNamedSets();
     for ( NamedSet namedSet : cubeNamedSets ) {
       exps.add( namedSet.getExp() );

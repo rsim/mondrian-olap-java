@@ -93,6 +93,18 @@ describe "Member navigation" do
     assert_equal "Altadena,Albany", result.values.first
   end
 
+  # Item of the named set sets its position, which the Filter condition then reads. The axis reads the position, so the
+  # query check turns off the Descendants cache, which would skip the Item call.
+  it "should evaluate Descendants of a named set item on an axis in each position" do
+    result = @olap.execute <<~MDX
+      WITH SET [S] AS '{[Gender].[F], [Gender].[M]}'
+      SELECT {[Measures].[Unit Sales]} ON COLUMNS,
+        Generate([S], Filter(Descendants([S].Item(0), [Gender].[Gender]), [S].CurrentOrdinal = 0), ALL) ON ROWS
+      FROM [Sales]
+    MDX
+    assert_equal [131558, 131558], result.values.flatten
+  end
+
   # The result of an expression which names a named set is not copied, so two such Cache() expressions do not share it.
   it "should not change the Cache() list of another formula with a named set when a function sorts it" do
     result = @olap.execute(<<~MDX).values
