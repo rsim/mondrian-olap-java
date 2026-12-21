@@ -56,12 +56,11 @@ describe "Member navigation" do
     assert_equal [21, 1], [result.values.first, evaluations]
   end
 
-  # Hierarchize sorts the list of its set argument. The other formula reads the same Descendants list from the cache.
-  # BetterExpCompiler copies the list for Hierarchize, so this test does not reach the copy in DescendantsFunDef,
-  # which is for compilers that ask Descendants itself for a mutable list.
+  # Hierarchize sorts the list of its set argument in place. Tail returns its input list unchanged, so Hierarchize gets
+  # the list which Descendants returns. The other formula reads the same Descendants list from the cache.
   it "should not change the cached descendants when a function sorts them" do
     descendants = "Descendants([Customers].[USA].[OR], [Customers].[City], SELF_AND_BEFORE)"
-    sorted_first = "Hierarchize(#{descendants}, POST).Item(0).Name"
+    sorted_first = "Hierarchize(Tail(#{descendants}, 100), POST).Item(0).Name"
     first = "#{descendants}.Item(0).Name"
     assert_equal %w(Albany OR), member_names(sorted_first, first)
     assert_equal %w(OR Albany), member_names(first, sorted_first)

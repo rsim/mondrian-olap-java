@@ -464,8 +464,9 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
 - **Cached `Descendants`** — `DescendantsFunDef` of a member caches its
   result within the query with the same key as `Cache()`, so
   `Filter(Descendants([Issue].CurrentHierarchyMember, [Issue].[Issue]), ...)`
-  reads the descendants once for each issue member, not for each cell. A
-  caller which asks for a mutable list gets a copy.
+  reads the descendants once for each issue member, not for each cell. Each
+  call returns a copy of the cached list, because a function such as `Tail`
+  returns its input list unchanged, and `Hierarchize` then sorts it in place.
 - **Previous and next member** — `SmartMemberReader.SiblingIterator` reads
   the siblings of the parent member only when the iteration passes the first
   or the last sibling, and finds the member by identity before `equals`.

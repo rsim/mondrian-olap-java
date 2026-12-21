@@ -127,7 +127,8 @@ class DescendantsFunDef extends FunDefBase {
 
   // PATCH: Filter(Descendants([Issue].CurrentHierarchyMember, [Issue].[Issue]), ...) evaluated the descendants for
   // each cell, although they change only with the member. The descendants are cached within the query, as CacheFunDef
-  // caches the set of Sum. The cached list is shared, so a caller which needs a mutable list gets a copy.
+  // caches the set of Sum. Each call returns a copy of the cached list: a function such as Tail returns its input list
+  // unchanged, and Hierarchize then sorts that list in place. A copy costs less than the descendants.
   private static Calc cacheResults( ResolvedFunCall call, final ListCalc listCalc, ExpCompiler compiler ) {
     if ( !MondrianProperties.instance().EnableExpCache.get() || CacheFunDef.usesNamedSetPosition( call ) ) {
       return listCalc;
@@ -139,13 +140,9 @@ class DescendantsFunDef extends FunDefBase {
     if ( descriptor.getDependentHierarchyOrdinals().length == compilerEvaluator.getMembers().length ) {
       return listCalc;
     }
-    final List<ResultStyle> resultStyles = compiler.getAcceptableResultStyles();
-    final boolean mutable = !resultStyles.contains( ResultStyle.LIST ) && !resultStyles.contains( ResultStyle.ITERABLE )
-      && !resultStyles.contains( ResultStyle.ANY );
-    return new AbstractListCalc( call, new Calc[] { listCalc }, mutable ) {
+    return new AbstractListCalc( call, new Calc[] { listCalc }, true ) {
       public TupleList evaluateList( Evaluator evaluator ) {
-        final TupleList list = (TupleList) evaluator.getCachedResult( descriptor );
-        return mutable ? list.cloneList( -1 ) : list;
+        return ( (TupleList) evaluator.getCachedResult( descriptor ) ).cloneList( -1 );
       }
     };
   }
