@@ -489,7 +489,10 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   or `Tail([S], 10)`, is not copied: it can be the list of the named set,
   which sets the position of the named set while the caller iterates it, and a
   copy would not. A set parameter can return the list of a named set, for
-  example its default value. Such a result keeps its own cache entry, so
+  example its default value. A set user-defined function which returns the
+  list of a named set that its arguments do not name, through
+  `Evaluator#getNamedSetEvaluator`, gets a copy without the position
+  callback. Such a result keeps its own cache entry, so
   `Hierarchize(Tail(Cache(...)))` can sort it in place only within that entry.
   `Cache()` does not cache an expression with the `CurrentOrdinal` or the
   `Current` tuple of a named set, also in the formula of a calculated member
