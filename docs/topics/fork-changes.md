@@ -476,9 +476,10 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   with the same name under one parent have the same unique name. Identical
   expressions share the cached result, for example the set of
   `Sum(Filter(...)) / Count(Filter(...))`. A caller which reads a cached list
-  as a list gets a copy, because a function such as `Tail` returns its input
-  list unchanged, and `Hierarchize` then sorts it in place. A caller which
-  iterates the set, such as `Count`, gets the cached list itself. `Sum`,
+  as a list or with `evaluate`, such as `IIf`, gets a copy, because a function
+  such as `Tail` returns its input list unchanged, and `Hierarchize` then
+  sorts it in place. A caller which iterates the set with `evaluateIterable`,
+  such as `Count`, gets the cached list itself. `Sum`,
   `Avg` and `Aggregate` read the set as a list, so they get a copy, which
   costs less than the evaluation of their value for each tuple. The result of
   an expression which names a named set or a set parameter, such as `{[S]}`

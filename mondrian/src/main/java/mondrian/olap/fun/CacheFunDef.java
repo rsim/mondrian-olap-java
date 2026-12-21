@@ -79,8 +79,8 @@ public class CacheFunDef extends FunDefBase {
         // PATCH: Identical expressions share the cached list, so a caller
         // which reads it as a list gets a copy. A function such as Tail
         // returns its input list unchanged, and Hierarchize then sorts that
-        // list in place. A caller which iterates the set, such as Count, gets
-        // the cached list itself. Sum, Avg and Aggregate read the set as a
+        // list in place. A caller which iterates the set with
+        // evaluateIterable, such as Count, gets the cached list itself. Sum, Avg and Aggregate read the set as a
         // list, so they get a copy, which costs less than the evaluation of
         // their value for each tuple. The list of a named set sets
         // the position of the named set while the caller iterates it, and a
@@ -95,16 +95,26 @@ public class CacheFunDef extends FunDefBase {
                     exp, compiler, !set || copy ? cacheKey(exp, compiler) : exp);
         if (set) {
             return new GenericIterCalc(call) {
+                // PATCH: A caller which reads the set with evaluate, such as
+                // IIf, can pass the list to Tail and then to Hierarchize, so
+                // it gets a copy too.
                 public Object evaluate(Evaluator evaluator) {
-                    return evaluator.getCachedResult(cacheDescriptor);
+                    final Object result =
+                        evaluator.getCachedResult(cacheDescriptor);
+                    return copy && result instanceof TupleList
+                        ? ((TupleList) result).cloneList(-1)
+                        : result;
+                }
+
+                public TupleIterable evaluateIterable(Evaluator evaluator) {
+                    return (TupleIterable)
+                        evaluator.getCachedResult(cacheDescriptor);
                 }
 
                 public TupleList evaluateList(Evaluator evaluator) {
                     final Object result = evaluate(evaluator);
                     if (result instanceof TupleList) {
-                        return copy
-                            ? ((TupleList) result).cloneList(-1)
-                            : (TupleList) result;
+                        return (TupleList) result;
                     }
                     return TupleCollections.materialize(
                         (TupleIterable) result, true);

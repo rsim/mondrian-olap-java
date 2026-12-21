@@ -137,4 +137,12 @@ describe "Member navigation" do
     first = "#{cached}.Item(0).Name"
     assert_equal %w(Albany OR), member_names(sorted_first, first)
   end
+
+  # IIf reads the set of its branch with evaluate, not as a list.
+  it "should not change a shared Cache() list when IIf passes it to a function which sorts it" do
+    cached = "Cache(Descendants([Customers].[USA].[OR], [Customers].[City], SELF_AND_BEFORE))"
+    sorted_first = "Hierarchize(Tail(IIf(1 = 1, #{cached}, {}), 100), POST).Item(0).Name"
+    first = "#{cached}.Item(0).Name"
+    assert_equal %w(Albany OR), member_names(sorted_first, first)
+  end
 end
