@@ -501,9 +501,10 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   values, the cache stops storing its new values for the rest of the query.
   A formula whose key depends on several large hierarchies can otherwise
   store one value for each evaluation. A member of a list counts as a value.
-  The check starts only after many stored values, because a query can
-  evaluate a formula for all members of a hierarchy before it reuses any
-  value, for example in its first column. The stored values stay in the
+  Identical `Descendants` calls share their cached lists, so they share
+  their counts. The check starts only after many stored values, because a
+  query can evaluate a formula for all members of a hierarchy before it
+  reuses any value, for example in its first column. The stored values stay in the
   cache. An expression without the check, such as `Cache()`, stores all
   results, as upstream.
 - **Previous and next member** — `SmartMemberReader.SiblingIterator` reads

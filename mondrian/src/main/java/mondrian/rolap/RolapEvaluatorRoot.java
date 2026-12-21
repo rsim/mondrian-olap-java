@@ -200,7 +200,9 @@ class RolapEvaluatorRoot {
   // PATCH: The minimum stored value count of the reuse check, 0 when there is no check, see CacheReuse.
   private final int reuseCheckMinStoredValueCount =
       MondrianProperties.instance().ExpCacheReuseCheckMinStoredValues.get();
-  private final Map<ExpCacheDescriptor, CacheReuse> cacheReuses = new IdentityHashMap<ExpCacheDescriptor, CacheReuse>();
+  // PATCH: Identical expressions share the cached results, so they share the reuse counts, see
+  // ExpCacheDescriptor.getCacheKey.
+  private final Map<Object, CacheReuse> cacheReuses = new HashMap<Object, CacheReuse>();
 
   /**
    * Returns the reuse counts of an expression whose descriptor checks the reuse of its results, or null when it is not
@@ -215,10 +217,11 @@ class RolapEvaluatorRoot {
     if ( reuseCheckMinStoredValueCount <= 0 || !cacheDescriptor.isCacheChecked() ) {
       return null;
     }
-    CacheReuse cacheReuse = cacheReuses.get( cacheDescriptor );
+    final Object cacheKey = cacheDescriptor.getCacheKey();
+    CacheReuse cacheReuse = cacheReuses.get( cacheKey );
     if ( cacheReuse == null ) {
       cacheReuse = new CacheReuse( reuseCheckMinStoredValueCount );
-      cacheReuses.put( cacheDescriptor, cacheReuse );
+      cacheReuses.put( cacheKey, cacheReuse );
     }
     return cacheReuse;
   }

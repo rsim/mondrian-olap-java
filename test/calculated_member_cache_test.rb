@@ -282,6 +282,18 @@ describe "Calculated member cache" do
       assert_equal [%w(CA CA OR OR WA WA), 3], state_name_evaluations("Crossjoin(#{states}, #{quarters})")
     end
 
+    # Identical Descendants calls share the cached lists, so the hits of the second call count for the first call,
+    # which stores the lists. The member argument depends on Gender and Marital Status, so each cell has its own list.
+    it "should share the reuse counts of identical Descendants calls" do
+      @properties.EnableCalculatedMemberCache.set(false)
+      @properties.ExpCacheReuseCheckMinStoredValues.set(4)
+      @counted_members.clear
+      descendants = "Descendants(IIf([Gender].CurrentMember.Name = \"F\", CountedMember([Marital Status].CurrentMember), " \
+        "CountedMember([Marital Status].CurrentMember)).Parent, [Marital Status].[Marital Status])"
+      values, _evaluations = gender_by_marital_status_values("#{descendants}.Item(1).Name || #{descendants}.Item(0).Name")
+      assert_equal [[%w(SM SM), %w(SM SM)], 4], [values, @counted_members.size]
+    end
+
     # The descendants of the All member are two marital statuses, which count as two stored values. The member
     # argument is evaluated only when the descendants are not in the cache. Item is not an aggregate function, which
     # would cache its set argument with Cache().
