@@ -161,7 +161,8 @@ class RolapEvaluatorRoot {
    * <p>
    * A query can evaluate a formula for all members of a large hierarchy before it reuses any value, for example in its
    * first column. The check therefore starts only after many stored values. The values which are already stored stay in
-   * the cache, so the later evaluations still reuse them.
+   * the cache, so the later evaluations still reuse them. The counts start again when the temporary values of an
+   * evaluation pass are removed, see clearResultCache, so each pass can store values.
    */
   // PATCH: A new class of the expression cache reuse check.
   static final class CacheReuse {
@@ -183,6 +184,12 @@ class RolapEvaluatorRoot {
 
     void countHit( Object value ) {
       hitValueCount += valueCount( value );
+    }
+
+    void restart() {
+      storedValueCount = 0;
+      hitValueCount = 0;
+      storing = true;
     }
 
     void countStored( Object value ) {
@@ -452,6 +459,18 @@ class RolapEvaluatorRoot {
     }
   }
 
+  // PATCH: A new method of the expression cache reuse check.
+  private void restartCacheReuses() {
+    for ( CacheReuse cacheReuse : cacheReuses.values() ) {
+      cacheReuse.restart();
+    }
+    for ( CalculatedMemberEntry entry : calculatedMemberEntries.values() ) {
+      if ( entry.cacheReuse != null ) {
+        entry.cacheReuse.restart();
+      }
+    }
+  }
+
   /**
    * Gets result from cache.
    *
@@ -482,6 +501,9 @@ class RolapEvaluatorRoot {
   public final void clearResultCache( boolean clearValidResult ) {
     if ( clearValidResult ) {
       expResultCache.clear();
+    } else {
+      // PATCH: The temporary values of a pass are removed, so the reuse counts start again, see CacheReuse.
+      restartCacheReuses();
     }
     tmpExpResultCache.clear();
     // PATCH: Lookup cube roots cache results that depend on the same cell reader, so they are cleared together.

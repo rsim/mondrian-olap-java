@@ -282,6 +282,15 @@ describe "Calculated member cache" do
       assert_equal [%w(CA CA OR OR WA WA), 3], state_name_evaluations("Crossjoin(#{states}, #{quarters})")
     end
 
+    # Each test starts without loaded cells, so the first pass stores two temporary values without reuse, which
+    # reaches the minimum. The second pass stores and reuses the values again. The tuple sets the Gender member, so
+    # the formula depends only on Marital Status.
+    it "should store the values of a formula again after the temporary values of a pass" do
+      @properties.ExpCacheReuseCheckMinStoredValues.set(2)
+      formula = '[Marital Status].CurrentMember.Name || IIf(([Measures].[Unit Sales], [Gender].[All Genders]) > 0, "", "x")'
+      assert_equal [[%w(M S), %w(M S)], 2], gender_by_marital_status_values(formula)
+    end
+
     # Identical Descendants calls share the cached lists, so the hits of the second call count for the first call,
     # which stores the lists. The member argument depends on Gender and Marital Status, so each cell has its own list.
     it "should share the reuse counts of identical Descendants calls" do

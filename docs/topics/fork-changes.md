@@ -504,9 +504,11 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   Identical `Descendants` calls share their cached lists, so they share
   their counts. The check starts only after many stored values, because a
   query can evaluate a formula for all members of a hierarchy before it
-  reuses any value, for example in its first column. The stored values stay in the
-  cache. An expression without the check, such as `Cache()`, stores all
-  results, as upstream.
+  reuses any value, for example in its first column. The stored values stay
+  in the cache. The counts start again when the temporary values of an
+  evaluation pass are removed, so a pass which reads loaded cells can store
+  values again. An expression without the check, such as `Cache()`, stores
+  all results, as upstream.
 - **Previous and next member** — `SmartMemberReader.SiblingIterator` reads
   the siblings of the parent member only when the iteration passes the first
   or the last sibling, and finds the member by identity before `equals`.
