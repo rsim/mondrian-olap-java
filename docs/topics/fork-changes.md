@@ -487,9 +487,14 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   reads the descendants once for each issue member, not for each cell. Each
   call returns a copy of the cached list, because a function such as `Tail`
   returns its input list unchanged, and `Hierarchize` then sorts it in place.
+  The member argument can read the position of a named set through
+  `StrToMember`, which the check of the formula does not follow, so a query
+  which uses the position of a named set does not use this cache, as the
+  calculated member cache (`ExpCacheDescriptor#isCacheChecked`,
+  `RolapEvaluatorRoot#isNamedSetPositionUsed`).
 - **Expression cache reuse check** — the calculated member cache and the
   cached `Descendants` count their stored values and cache hits within a
-  query (`RolapEvaluatorRoot.CacheReuse`, `ExpCacheDescriptor#isReuseChecked`).
+  query (`RolapEvaluatorRoot.CacheReuse`, `ExpCacheDescriptor#isCacheChecked`).
   After a calculated measure or a `Descendants` call has stored
   `mondrian.expCache.reuseCheck.minStoredValues` values (default 100000,
   0 turns the check off), and its hits are fewer than a tenth of its stored

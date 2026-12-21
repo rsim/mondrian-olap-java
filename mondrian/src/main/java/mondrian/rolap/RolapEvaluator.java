@@ -1135,7 +1135,12 @@ public class RolapEvaluator implements Evaluator {
   }
 
   public final Object getCachedResult( ExpCacheDescriptor cacheDescriptor ) {
-    // PATCH: Delegates to the method which also evaluates a calculation and checks the reuse of the results.
+    // PATCH: A checked descriptor is not cached in a query which uses the position of a named set, see
+    // ExpCacheDescriptor.isCacheChecked. Delegates to the method which also evaluates a calculation and checks the
+    // reuse of the results.
+    if ( cacheDescriptor.isCacheChecked() && root.isNamedSetPositionUsed() ) {
+      return cacheDescriptor.evaluate( this );
+    }
     return getCachedResult( cacheDescriptor, null, root.getCacheReuse( cacheDescriptor ) );
   }
 

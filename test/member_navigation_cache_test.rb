@@ -78,6 +78,21 @@ describe "Member navigation" do
     assert_equal 2, result.values.first
   end
 
+  # The tuple sets the Gender member, so the member argument does not depend on Gender. The check of the formula does
+  # not follow StrToMember, so the query check turns off the Descendants cache.
+  it "should evaluate Descendants of a member which reads a named set position through StrToMember in each position" do
+    result = @olap.execute <<~MDX
+      WITH SET [S] AS '{[Gender].[F], [Gender].[M]}'
+      MEMBER [Measures].[Ordinal] AS '[S].CurrentOrdinal'
+      MEMBER [Measures].[First City] AS 'Descendants(StrToMember(IIf((StrToMember("[Measures].[Ordinal]"),
+        [Gender].[All Gender]) = 0, "[Customers].[USA].[CA]", "[Customers].[USA].[OR]")), [Customers].[City]).Item(0).Name'
+      MEMBER [Measures].[First Cities] AS 'Generate([S], [Measures].[First City], ",")'
+      SELECT {[Measures].[First Cities]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    assert_equal "Altadena,Albany", result.values.first
+  end
+
   # The result of an expression which names a named set is not copied, so two such Cache() expressions do not share it.
   it "should not change the Cache() list of another formula with a named set when a function sorts it" do
     result = @olap.execute(<<~MDX).values

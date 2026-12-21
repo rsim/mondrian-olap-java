@@ -30,8 +30,8 @@ public class ExpCacheDescriptor {
     private final Calc calc;
     // PATCH: Identifies the results of the expression in the cache key, see getCacheKey.
     private final Object cacheKey;
-    // PATCH: Whether the cache stops storing results which are rarely reused, see isReuseChecked.
-    private final boolean reuseChecked;
+    // PATCH: Whether the evaluator checks the query and the reuse before it caches the results, see isCacheChecked.
+    private final boolean cacheChecked;
 
     /**
      * Creates a descriptor with a given compiled expression.
@@ -63,24 +63,25 @@ public class ExpCacheDescriptor {
 
     /**
      * Creates a descriptor whose results are identified by a given key, and
-     * whose results the cache stops storing when they are rarely reused.
+     * whose results the evaluator caches only when the query allows it and
+     * while they are reused.
      *
      * @param exp Expression
      * @param calc Compiled expression
      * @param evaluator Evaluator
      * @param cacheKey Key of the results, see {@link #getCacheKey()}
-     * @param reuseChecked Whether the cache stops storing the results when
-     *   they are rarely reused, see {@link #isReuseChecked()}
+     * @param cacheChecked Whether the evaluator checks the query and the
+     *   reuse before it caches the results, see {@link #isCacheChecked()}
      */
-    // PATCH: A constructor with the key of the results and the reuse check.
+    // PATCH: A constructor with the key of the results and the cache check.
     public ExpCacheDescriptor(
         Exp exp, Calc calc, Evaluator evaluator, Object cacheKey,
-        boolean reuseChecked)
+        boolean cacheChecked)
     {
         this.calc = calc;
         this.exp = exp;
         this.cacheKey = cacheKey;
-        this.reuseChecked = reuseChecked;
+        this.cacheChecked = cacheChecked;
         computeDepends(calc, evaluator);
     }
 
@@ -116,7 +117,7 @@ public class ExpCacheDescriptor {
     public ExpCacheDescriptor(Exp exp, ExpCompiler compiler, Object cacheKey) {
         this.exp = exp;
         this.cacheKey = cacheKey;
-        this.reuseChecked = false;
+        this.cacheChecked = false;
 
         // Compile expression.
         Calc calc = compiler.compile(exp);
@@ -159,13 +160,17 @@ public class ExpCacheDescriptor {
     }
 
     /**
-     * Returns whether the expression cache stops storing new results of the
-     * expression within a query when few of its stored results are reused,
-     * see the property mondrian.expCache.reuseCheck.minStoredValues.
+     * Returns whether the evaluator checks the query and the reuse before it
+     * caches the results of the expression. It does not cache them in a query
+     * which uses the position of a named set, because a formula can read the
+     * position through StrToMember, which the cache key does not have. It
+     * stops storing new results within a query when few of its stored results
+     * are reused, see the property
+     * mondrian.expCache.reuseCheck.minStoredValues.
      */
-    // PATCH: A new method of the expression cache reuse check.
-    public boolean isReuseChecked() {
-        return reuseChecked;
+    // PATCH: A new method of the expression cache checks.
+    public boolean isCacheChecked() {
+        return cacheChecked;
     }
 
     public Calc getCalc() {

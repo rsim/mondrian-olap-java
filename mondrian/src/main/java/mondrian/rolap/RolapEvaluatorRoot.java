@@ -212,7 +212,7 @@ class RolapEvaluatorRoot {
    */
   // PATCH: A new method of the expression cache reuse check.
   final CacheReuse getCacheReuse( ExpCacheDescriptor cacheDescriptor ) {
-    if ( reuseCheckMinStoredValueCount <= 0 || !cacheDescriptor.isReuseChecked() ) {
+    if ( reuseCheckMinStoredValueCount <= 0 || !cacheDescriptor.isCacheChecked() ) {
       return null;
     }
     CacheReuse cacheReuse = cacheReuses.get( cacheDescriptor );
@@ -256,17 +256,23 @@ class RolapEvaluatorRoot {
     return entry;
   }
 
-  // PATCH: A formula can read the position of a named set through the current member of a hierarchy or through
-  // StrToMember, which the check of each formula does not follow. A query whose formulas, named sets or cube
-  // calculated members use the position of a named set does not use the calculated member cache.
-  private Boolean calculatedMemberCacheUsable;
-
   // PATCH: A new method of the calculated member cache.
   private boolean isCalculatedMemberCacheUsable() {
-    if ( calculatedMemberCacheUsable == null ) {
-      calculatedMemberCacheUsable = calculatedMemberCacheEnabled && !usesNamedSetPosition();
+    return calculatedMemberCacheEnabled && !isNamedSetPositionUsed();
+  }
+
+  // PATCH: A formula can read the position of a named set through the current member of a hierarchy or through
+  // StrToMember, which the check of each formula does not follow. A query whose formulas, named sets or cube
+  // calculated members use the position of a named set does not use the calculated member cache and the caches of
+  // the descriptors which are checked, see ExpCacheDescriptor.isCacheChecked.
+  private Boolean namedSetPositionUsed;
+
+  // PATCH: A new method of the calculated member cache and the expression cache checks.
+  final boolean isNamedSetPositionUsed() {
+    if ( namedSetPositionUsed == null ) {
+      namedSetPositionUsed = usesNamedSetPosition();
     }
-    return calculatedMemberCacheUsable;
+    return namedSetPositionUsed;
   }
 
   // PATCH: A new method of the calculated member cache.
