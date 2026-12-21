@@ -27,7 +27,10 @@ import mondrian.olap.Hierarchy;
  * function is determined by its arguments and by the current members of the
  * hierarchies for which {@link #dependsOn} returns true. For example, do not
  * implement it in a function which evaluates its arguments in another
- * context, or which evaluates cells in the current context.
+ * context, or which evaluates cells in the current context. The
+ * {@link UserDefinedFunction.Argument#evaluateScalar} method of a member or
+ * tuple argument evaluates a cell, and the dependencies of the argument do
+ * not include the hierarchies of that cell.
  *
  * @since Dec 2026
  */
