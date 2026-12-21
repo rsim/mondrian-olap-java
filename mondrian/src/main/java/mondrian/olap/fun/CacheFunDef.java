@@ -66,9 +66,14 @@ public class CacheFunDef extends FunDefBase {
         // PATCH: A function such as Filter removes the hierarchies of its set
         // from the dependencies of its condition, also the dependency on all
         // hierarchies which stands for the position of a named set. Then the
-        // cache key has no member which differs between the positions.
+        // cache key has no member which differs between the positions. A set
+        // is compiled as a list, as the cached result is a list, so that an
+        // aggregate such as Sum reads it as a list and processes the
+        // unrelated dimensions of a virtual cube.
         if (usesNamedSetPosition(exp)) {
-            return compiler.compile(exp);
+            return call.getType() instanceof SetType
+                ? compiler.compileList(exp)
+                : compiler.compile(exp);
         }
         // PATCH: Identical expressions share the cached list, so a caller
         // which reads it as a list gets a copy. A function such as Tail

@@ -478,7 +478,10 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   which it names. Such an expression has another value in each iteration
   position, which the cache key does not have: `Filter` and similar functions
   remove the hierarchies of their set from the dependencies, also from the
-  dependency on all hierarchies which stands for the position. An expression
+  dependency on all hierarchies which stands for the position. Such a set is
+  compiled as a list, as the cached result, so that an aggregate such as
+  `Sum` reads it as a list and processes the unrelated dimensions of a
+  virtual cube. An expression
   with a set alias (`{...} AS name`) keeps the expression object as its key,
   because the MDX text names an alias only by its name, and two formulas can
   define an alias with the same name for other sets.

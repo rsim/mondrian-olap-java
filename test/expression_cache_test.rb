@@ -258,4 +258,59 @@ describe "Expression cache" do
       assert_equal [50, 22], result.values
     end
   end
+
+  # The schema definition DSL has no cube usages, so the schema is XML. Sum of a set which uses a named set position
+  # reads the set as a list, so it pushes the unrelated Gender members to All for the Warehouse measure.
+  describe "in a virtual cube which ignores unrelated dimensions" do
+    before(:all) do
+      schema = <<~XML
+        <Schema name="Warehouse and Sales">
+          <Cube name="Sales">
+            <Table name="sales_fact_1997"/>
+            <Dimension name="Gender" foreignKey="customer_id">
+              <Hierarchy hasAll="true" allMemberName="All Genders" primaryKey="customer_id">
+                <Table name="customer"/>
+                <Level name="Gender" column="gender" uniqueMembers="true"/>
+              </Hierarchy>
+            </Dimension>
+            <Measure name="Unit Sales" column="unit_sales" aggregator="sum"/>
+          </Cube>
+          <Cube name="Warehouse">
+            <Table name="inventory_fact_1997"/>
+            <Dimension name="Warehouse" foreignKey="warehouse_id">
+              <Hierarchy hasAll="true" allMemberName="All Warehouses" primaryKey="warehouse_id">
+                <Table name="warehouse"/>
+                <Level name="Country" column="warehouse_country" uniqueMembers="true"/>
+              </Hierarchy>
+            </Dimension>
+            <Measure name="Units Shipped" column="units_shipped" aggregator="sum"/>
+          </Cube>
+          <VirtualCube name="Warehouse and Sales">
+            <CubeUsages>
+              <CubeUsage cubeName="Warehouse" ignoreUnrelatedDimensions="true"/>
+            </CubeUsages>
+            <VirtualCubeDimension cubeName="Sales" name="Gender"/>
+            <VirtualCubeDimension cubeName="Warehouse" name="Warehouse"/>
+            <VirtualCubeMeasure cubeName="Sales" name="[Measures].[Unit Sales]"/>
+            <VirtualCubeMeasure cubeName="Warehouse" name="[Measures].[Units Shipped]"/>
+          </VirtualCube>
+        </Schema>
+      XML
+      @virtual_cube_olap = Mondrian::OLAP::Connection.create(CONNECTION_PARAMS.except(:catalog).merge(catalog_content: schema))
+    end
+
+    after(:all) do
+      @virtual_cube_olap.close
+    end
+
+    it "should sum a set with a named set position once for the unrelated members" do
+      result = @virtual_cube_olap.execute <<~MDX
+        WITH SET [S] AS '{[Gender].[F], [Gender].[M]}'
+        MEMBER [Gender].[Sum] AS 'Sum(Filter([S], [S].CurrentOrdinal >= 0))'
+        SELECT {[Measures].[Units Shipped]} ON COLUMNS, {[Gender].[Sum], [Gender].[All Genders]} ON ROWS
+        FROM [Warehouse and Sales]
+      MDX
+      assert_equal [[207726], [207726]], result.values
+    end
+  end
 end
