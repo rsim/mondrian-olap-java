@@ -17,7 +17,6 @@ import mondrian.calc.IntegerCalc;
 import mondrian.calc.LevelCalc;
 import mondrian.calc.ListCalc;
 import mondrian.calc.MemberCalc;
-import mondrian.calc.ResultStyle;
 import mondrian.calc.TupleList;
 import mondrian.calc.impl.AbstractListCalc;
 import mondrian.calc.impl.UnaryTupleList;
@@ -142,6 +141,11 @@ class DescendantsFunDef extends FunDefBase {
     }
     return new AbstractListCalc( call, new Calc[] { listCalc }, true ) {
       public TupleList evaluateList( Evaluator evaluator ) {
+        // In non-empty mode the cache key has the current members of all hierarchies, so a list would be reused only for
+        // the same tuple, as in RolapEvaluator.evaluateCurrent.
+        if ( evaluator.isNonEmpty() ) {
+          return listCalc.evaluateList( evaluator );
+        }
         return ( (TupleList) evaluator.getCachedResult( descriptor ) ).cloneList( -1 );
       }
     };
