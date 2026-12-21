@@ -421,22 +421,23 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   `mondrian.expCache.enable`, `RolapEvaluator#evaluateCurrent` caches the
   value of a calculated measure whose formula does not depend on the current
   members of all hierarchies other than Measures
-  (`RolapEvaluatorRoot#getCalculatedMemberEntry`). The key is built
-  before the calculated member sets its context, so a cache hit does not
-  change the context. The cache lives for one query, as the expression cache.
-  A formula which is only a cell value or a constant (`MemberValueCalc`,
+  (`RolapEvaluatorRoot#getCalculatedMemberEntry`). The key is built before the
+  calculated member sets its context, so a cache hit does not change the
+  context. The cache lives for one query, as the expression cache. A formula
+  which is only a cell value or a constant (`MemberValueCalc`,
   `TupleValueCalc` and similar) is not cached, because its cache key costs
   more than the cell lookup. A formula which uses the position of a named set
   (`CurrentOrdinal`, `Current`) or a set alias, also in the formulas of the
-  calculated members which it names, is not cached: a tuple in the formula
-  can remove the hierarchies which carry that dependency. The check does not
-  find a position which the formula reads only through the current member of
-  a hierarchy, for example a calculated member of another dimension which uses
-  `CurrentOrdinal`. Only a
-  `RolapCalculatedMember` is cached: one
-  identity map holds its compiled formula and cache descriptor, which
-  replaces the lookup of the compiled formula by `CompiledExpKey`. A visual
-  total can change its expression, so it is not in this map.
+  calculated members which it names, is not cached: a tuple in the formula can
+  remove the hierarchies which carry that dependency. The cache is not used in
+  non-empty mode, where the key has the current members of all hierarchies,
+  for example while `TopCount` evaluates its sort expression. The check does
+  not find a position which the formula reads only through the current member
+  of a hierarchy, for example a calculated member of another dimension which
+  uses `CurrentOrdinal`. Only a `RolapCalculatedMember` is cached: one
+  identity map holds its compiled formula and cache descriptor, which replaces
+  the lookup of the compiled formula by `CompiledExpKey`. A visual total can
+  change its expression, so it is not in this map.
 - **Expression result cache key** — `RolapEvaluator#getExpResultCacheKey`
   returns an `ExpResultCacheKey`, which computes its hash once instead of
   for each map lookup and the put, and `RolapEvaluatorRoot#getCacheResult`

@@ -804,7 +804,9 @@ public class RolapEvaluator implements Evaluator {
     if ( maxSolveMember instanceof RolapCalculatedMember ) {
       final RolapEvaluatorRoot.CalculatedMemberEntry entry =
           root.getCalculatedMemberEntry( (RolapCalculatedMember) maxSolveMember, this );
-      if ( entry.cacheDescriptor != null ) {
+      // In non-empty mode the cache key has the current members of all hierarchies, so a value would be reused only for
+      // the same tuple. TopCount, for example, evaluates its sort expression in non-empty mode for each tuple.
+      if ( entry.cacheDescriptor != null && !nonEmpty ) {
         o = getCachedResult( entry.cacheDescriptor, maxSolveMember );
       } else {
         o = evaluateCalculation( maxSolveMember, entry.calc );
