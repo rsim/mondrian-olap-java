@@ -54,7 +54,10 @@ public class ExistingFunDef extends FunDefBase {
 
         return new AbstractListCalc(call, new Calc[] {setArg}) {
             public boolean dependsOn(Hierarchy hierarchy) {
-                return myType.usesHierarchy(hierarchy, false);
+                // PATCH: The result also depends on the dependencies of
+                // the set argument.
+                return super.dependsOn(hierarchy)
+                    || myType.usesHierarchy(hierarchy, false);
             }
 
             public TupleList evaluateList(Evaluator evaluator) {

@@ -180,8 +180,10 @@ class TopBottomPercentSumFunDef extends FunDefBase {
       return list;
     }
 
+    // PATCH: The percentage or the sum is evaluated before the iteration of the set, so it keeps the dependencies on
+    // the hierarchies of the set.
     public boolean dependsOn( Hierarchy hierarchy ) {
-      return anyDependsButFirst( getCalcs(), hierarchy );
+      return anyDependsButFirst( getCalcs(), hierarchy ) || doubleCalc.dependsOn( hierarchy );
     }
   }
 }

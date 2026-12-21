@@ -757,4 +757,49 @@ describe "LookupCube" do
         "LookupCube calls are nested more than 16 levels deep"
     end
   end
+
+  describe "query start time" do
+    before(:all) do
+      schema = define_schema do
+        %w(First Second).each do |cube_name|
+          cube cube_name do
+            table "sales_fact_1997"
+            measure "Unit Sales", column: "unit_sales", aggregator: "sum"
+          end
+        end
+        user_defined_function "QueryStartTime" do
+          ruby do
+            returns :numeric
+            def call_with_evaluator(evaluator)
+              evaluator.getQueryStartTime.getTime
+            end
+          end
+        end
+        # Delays the first LookupCube call, which creates the evaluator root of the other cube.
+        user_defined_function "Pause" do
+          ruby do
+            returns :numeric
+            def call
+              sleep 0.02
+              0
+            end
+          end
+        end
+      end
+      @time_olap = Mondrian::OLAP::Connection.create(CONNECTION_PARAMS.except(:catalog).merge(schema: schema))
+    end
+
+    after(:all) do
+      @time_olap&.close
+    end
+
+    it "returns the start time of the source query in the other cube" do
+      result = @time_olap.execute <<~MDX
+        WITH MEMBER [Measures].[Lookup Start Time Offset] AS
+          'Pause() + LookupCube("Second", "QueryStartTime()") - QueryStartTime()'
+        SELECT {[Measures].[Lookup Start Time Offset]} ON COLUMNS FROM [First]
+      MDX
+      assert_equal 0, result.values.first
+    end
+  end
 end

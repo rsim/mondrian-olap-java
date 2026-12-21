@@ -324,7 +324,10 @@ uses it to attribute evaluation time per calculated member (using
 or Hierarchy>, ...])` evaluates an MDX expression in another cube (see
 [packages/olap-fun.md](../packages/olap-fun.md#cross-cube-lookups-lookupcube-fork)).
 The new classes are `LookupCubeFunDef`, `LookupCubeContext` and
-`LookupCubeEvaluatorRoot`. The `// PATCH:` changes to existing classes are:
+`LookupCubeEvaluatorRoot`. `LookupCubeEvaluatorRoot#getQueryStartTime`
+returns the start time of the source query, so the formulas of both cubes get
+the same time from functions which use it, such as the eazyBI `Now()`.
+The `// PATCH:` changes to existing classes are:
 
 - **`BuiltinFunTable`** registers the resolver.
 - **`RolapEvaluator#evaluateInCube`** is the entry point. It also limits
@@ -380,6 +383,176 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
 - `createFormatter` loads a formatter class without initializing it and
   checks that it implements the formatter interface before it calls the
   constructor.
+
+### 1.12 Calculation performance
+
+- **AND and OR short-circuit** — `BuiltinFunTable` evaluates the second
+  operand only when the first one does not decide the result. Upstream
+  evaluated both operands whenever the evaluator evaluated axes, which
+  `RolapResult#executeStripe` sets for every cell. Both operands are still
+  evaluated during a dirty pass (`isEvalAxes() && isDirty()`), so that the
+  cell requests of the second operand are collected.
+- **Cell lookup** — `RolapStar#getCellFromCache` first checks the segment of
+  the last found cell, which the thread-local `Bar` keeps in a soft
+  reference. `Segment#matchesSimpleRequest` matches a cell request without
+  compound predicates without creating an `AggregationKey`.
+- **Base cube key column** — `RolapCubeLevel#getBaseStarKeyColumn` keeps the
+  column of the last base cube in one immutable holder, so a virtual cube
+  does not look it up for each context member. A map keeps the columns of all
+  base cubes, because the requests of measures of two base cubes alternate.
+  A missing column is looked up again when `Schema.createDimension` has added
+  a dimension to the base cube, which replaces the volatile dimensions array
+  of `CubeBase`.
+- **Property lookup** — `Property#lookup` with a case-sensitive match looks
+  up names and synonyms in one map (names take precedence).
+  `RolapMemberBase#getName` reads the name from the property map, and
+  `RolapCubeMember#getPropertyValue` passes the looked up property to
+  `RolapMemberBase`, when the member class is `RolapMemberBase` itself
+  (`RolapMemberBase#hasBasePropertyValues`). A subclass can override
+  `getPropertyValue`, so its members use the lookup by name.
+- **Dependency fixes** — `NamedSet.Current` and `NamedSet.CurrentOrdinal`
+  depend on all hierarchies, because their result depends on the iteration
+  position of the named set. `Rank` does not cache a set or a sort result
+  whose set or key uses the position of a named set, because `Filter` and
+  similar functions remove that dependency (see the shared `Cache()` results).
+  A position which the set or the key reads through `StrToMember` is not
+  detected, so `Rank` caches such a set or sort result, as upstream.
+  `ParallelPeriod(<Level>)` depends on all hierarchies when the level's
+  hierarchy is not known at compile time (e.g. `Levels("...")`), because it
+  then reads the current member of that hierarchy. `PeriodsToDate(<Level>)`
+  does the same. `Existing` also depends on the dependencies of its set
+  argument. `Rank` with a sort key also depends on its set, which only its
+  sort calculation evaluates. `Generate` of strings also depends on its
+  separator. `TopCount`, `BottomCount`, `TopPercent`, `TopSum`,
+  `Percentile`, `DrilldownLevelTop` and similar functions keep the
+  dependencies of their count, percentage, sum or level on the hierarchies
+  of the set, because they evaluate it before the iteration.
+- **`HierarchyDependentFunction`** (new interface, `mondrian.spi`) — a
+  user-defined function implements it to declare the hierarchies that its
+  result depends on. `UdfResolver` depends on all hierarchies for any other
+  UDF, as upstream did.
+- **Calculated member cache** — with
+  `mondrian.expCache.calculatedMembers.enable` (default false) and
+  `mondrian.expCache.enable`, `RolapEvaluator#evaluateCurrent` caches the
+  value of a calculated measure whose formula does not depend on the current
+  members of all hierarchies other than Measures
+  (`RolapEvaluatorRoot#getCalculatedMemberEntry`). The key is built before the
+  calculated member sets its context, so a cache hit does not change the
+  context. The cache lives for one query, as the expression cache. A formula
+  which is only a cell value or a constant (`MemberValueCalc`,
+  `TupleValueCalc` and similar) is not cached, because its cache key costs
+  more than the cell lookup. A formula which uses the position of a named set
+  (`CurrentOrdinal`, `Current`) or a set alias, also in the formulas of the
+  calculated members which it names, is not cached: a tuple in the formula can
+  remove the hierarchies which carry that dependency. The cache is not used in
+  non-empty mode, where the key has the current members of all hierarchies,
+  for example while `TopCount` evaluates its sort expression. A formula can
+  also read the position through the current member of a hierarchy or through
+  `StrToMember`, which this check does not follow, so a query whose formulas,
+  format expressions, axes, slicer, named sets or cube calculated members use
+  the position of a named set does not use the cache
+  (`RolapEvaluatorRoot#isCalculatedMemberCacheUsable`). An axis can read the
+  position while a cached result skips the side effects of an expression on
+  the position, such as `Item` of the named set. The check does not read the
+  expressions of `LookupCube`, which the target cube compiles separately.
+  The schema resolves a cube calculated member without the query, so the
+  query check reads the cube calculated members only when the cube or the
+  schema has named sets. Only
+  a `RolapCalculatedMember` is cached: one identity map holds its compiled
+  formula and cache descriptor, which replaces the lookup of the compiled
+  formula by `CompiledExpKey`. A visual total can change its expression, so it
+  is not in this map.
+- **Expression result cache key** — `RolapEvaluator#getExpResultCacheKey`
+  returns an `ExpResultCacheKey`, which computes its hash once instead of
+  for each map lookup and the put, and `RolapEvaluatorRoot#getCacheResult`
+  skips the temporary results map when it is empty. The key compares the
+  context members and the members of the aggregation lists by identity,
+  because members with the same unique name are
+  equal: members with the same name under one parent, a query calculated
+  member which redefines a cube calculated member, and a visual total and the
+  member which it wraps. A role with a partial rollup creates a new
+  `LimitedRollupMember` object on each read of a member, so the key compares
+  such a member by the member which it wraps. The key also has the non-empty
+  mode: an expression which depends on all hierarchies has the same members
+  in both modes, but in non-empty mode `Descendants` can return only the
+  non-empty members. With
+  `mondrian.rolap.EnableRolapCubeMemberCache=false` the member readers create
+  new member objects on each read, so fewer keys match.
+- **Shared `Cache()` results** — `CacheFunDef` identifies its expression by
+  the cube, the MDX text and the members and named sets which the text names,
+  compared by identity (`ExpCacheDescriptor#getCacheKey`). A query calculated
+  member can redefine a cube calculated member with the same name, and members
+  with the same name under one parent have the same unique name. Identical
+  expressions share the cached result, for example the set of
+  `Sum(Filter(...)) / Count(Filter(...))`. A caller which reads a cached list
+  as a list or with `evaluate`, such as `IIf`, gets a copy, because a function
+  such as `Tail` returns its input list unchanged, and `Hierarchize` then
+  sorts it in place. A caller which iterates the set with `evaluateIterable`,
+  such as `Count`, gets the cached list itself. A shared set is cached as a
+  list, because `Count` would otherwise cache a lazy iterable, which `Sum`
+  evaluates again for each use. `Sum`,
+  `Avg` and `Aggregate` read the set as a list, so they get a copy, which
+  costs less than the evaluation of their value for each tuple. The result of
+  an expression which names a named set or a set parameter, such as `{[S]}`
+  or `Tail([S], 10)`, is not copied: it can be the list of the named set,
+  which sets the position of the named set while the caller iterates it, and a
+  copy would not. A set parameter can return the list of a named set, for
+  example its default value. A set user-defined function which returns the
+  list of a named set that its arguments do not name, through
+  `Evaluator#getNamedSetEvaluator`, gets a copy without the position
+  callback. Such a result keeps its own cache entry, so
+  `Hierarchize(Tail(Cache(...)))` can sort it in place only within that entry.
+  `Cache()` does not cache an expression with the `CurrentOrdinal` or the
+  `Current` tuple of a named set, also in the formula of a calculated member
+  which it names. Such an expression has another value in each iteration
+  position, which the cache key does not have: `Filter` and similar functions
+  remove the hierarchies of their set from the dependencies, also from the
+  dependency on all hierarchies which stands for the position. Such a set is
+  compiled as a list, as the cached result, so that an aggregate such as
+  `Sum` reads it as a list and processes the unrelated dimensions of a
+  virtual cube. A formula can also read the position through `StrToMember`,
+  which this check does not follow, so in a query which uses the position
+  of a named set each expression keeps the expression object as its key, as
+  upstream (`RolapEvaluator#getExpResultCacheKey`). An expression
+  with a set alias (`{...} AS name`) keeps the expression object as its key,
+  because the MDX text names an alias only by its name, and two formulas can
+  define an alias with the same name for other sets.
+- **Cached `Descendants`** — `DescendantsFunDef` of a member caches its
+  result within the query with the same key as `Cache()`, so
+  `Filter(Descendants([Issue].CurrentHierarchyMember, [Issue].[Issue]), ...)`
+  reads the descendants once for each issue member, not for each cell. Each
+  call returns a copy of the cached list, because a function such as `Tail`
+  returns its input list unchanged, and `Hierarchize` then sorts it in place.
+  The member argument can read the position of a named set through
+  `StrToMember`, which the check of the formula does not follow, so a query
+  which uses the position of a named set does not use this cache, as the
+  calculated member cache (`ExpCacheDescriptor#isCacheChecked`,
+  `RolapEvaluatorRoot#isNamedSetPositionUsed`).
+- **Expression cache reuse check** — the calculated member cache and the
+  cached `Descendants` count their stored values and cache hits within a
+  query (`RolapEvaluatorRoot.CacheReuse`, `ExpCacheDescriptor#isCacheChecked`).
+  After a calculated measure or a `Descendants` call has stored
+  `mondrian.expCache.reuseCheck.minStoredValues` values (default 100000,
+  0 turns the check off), and its hits are fewer than a tenth of its stored
+  values, the cache stops storing its new values for the rest of the query.
+  A formula whose key depends on several large hierarchies can otherwise
+  store one value for each evaluation. A member of a list counts as a value.
+  Identical `Descendants` calls share their cached lists, so they share
+  their counts. The check starts only after many stored values, because a
+  query can evaluate a formula for all members of a hierarchy before it
+  reuses any value, for example in its first column. The stored values stay
+  in the cache. The counts start again when the temporary values of an
+  evaluation pass are removed, so a pass which reads loaded cells can store
+  values again. An expression without the check, such as `Cache()`, stores
+  all results, as upstream.
+- **Previous and next member** — `SmartMemberReader.SiblingIterator` reads
+  the siblings of the parent member only when the iteration passes the first
+  or the last sibling, and finds the member by identity before `equals`.
+  `PrevMember` and `NextMember` of a day read the days of its month, not also
+  the months, quarters and years.
+- **Role trace messages** — `RoleImpl` builds its `LOGGER.trace` messages
+  only when trace logging is enabled. `getAccess` is called for each
+  evaluation of a `DefaultMember`.
 
 ## 2. Concurrency hardening
 

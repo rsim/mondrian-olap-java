@@ -15,6 +15,7 @@ import mondrian.calc.Calc;
 import mondrian.calc.ExpCompiler;
 import mondrian.calc.IntegerCalc;
 import mondrian.calc.LevelCalc;
+import mondrian.calc.ListCalc;
 import mondrian.calc.MemberCalc;
 import mondrian.calc.TupleList;
 import mondrian.calc.impl.AbstractListCalc;
@@ -24,10 +25,12 @@ import mondrian.mdx.ResolvedFunCall;
 import mondrian.mdx.UnresolvedFunCall;
 import mondrian.olap.Evaluator;
 import mondrian.olap.Exp;
+import mondrian.olap.ExpCacheDescriptor;
 import mondrian.olap.FunDef;
 import mondrian.olap.Hierarchy;
 import mondrian.olap.Level;
 import mondrian.olap.Member;
+import mondrian.olap.MondrianProperties;
 import mondrian.olap.SchemaReader;
 import mondrian.olap.Syntax;
 import mondrian.olap.Util;
@@ -117,6 +120,42 @@ class DescendantsFunDef extends FunDefBase {
       return generateCall.accept( compiler );
     }
 
+    // PATCH: The descendants of a member are cached, see cacheResults.
+    return cacheResults( call, compileMemberDescendants( call, compiler ), compiler );
+  }
+
+  // PATCH: Filter(Descendants([Issue].CurrentHierarchyMember, [Issue].[Issue]), ...) evaluated the descendants for
+  // each cell, although they change only with the member. The descendants are cached within the query, as CacheFunDef
+  // caches the set of Sum. Each call returns a copy of the cached list: a function such as Tail returns its input list
+  // unchanged, and Hierarchize then sorts that list in place. A copy costs less than the descendants.
+  private static Calc cacheResults( ResolvedFunCall call, final ListCalc listCalc, ExpCompiler compiler ) {
+    if ( !MondrianProperties.instance().EnableExpCache.get() || CacheFunDef.usesNamedSetPosition( call ) ) {
+      return listCalc;
+    }
+    final Evaluator compilerEvaluator = compiler.getEvaluator();
+    // The evaluator checks the query and the reuse of the lists, see ExpCacheDescriptor.isCacheChecked. A member
+    // argument can read the position of a named set through StrToMember, and a member argument which depends on many
+    // hierarchies gets a list for each cell.
+    final ExpCacheDescriptor descriptor =
+      new ExpCacheDescriptor( call, listCalc, compilerEvaluator, CacheFunDef.cacheKey( call, compiler ), true );
+    // A result which depends on all hierarchies is reused only in the same context.
+    if ( descriptor.getDependentHierarchyOrdinals().length == compilerEvaluator.getMembers().length ) {
+      return listCalc;
+    }
+    return new AbstractListCalc( call, new Calc[] { listCalc }, true ) {
+      public TupleList evaluateList( Evaluator evaluator ) {
+        // In non-empty mode the cache key has the current members of all hierarchies, so a list would be reused only for
+        // the same tuple, as in RolapEvaluator.evaluateCurrent.
+        if ( evaluator.isNonEmpty() ) {
+          return listCalc.evaluateList( evaluator );
+        }
+        return ( (TupleList) evaluator.getCachedResult( descriptor ) ).cloneList( -1 );
+      }
+    };
+  }
+
+  // PATCH: A new method with the member branch of compileCall, so that cacheResults can wrap it.
+  private ListCalc compileMemberDescendants( ResolvedFunCall call, ExpCompiler compiler ) {
     final MemberCalc memberCalc = compiler.compileMember( call.getArg( 0 ) );
     Flag flag = Flag.SELF;
     if ( call.getArgCount() == 1 ) {

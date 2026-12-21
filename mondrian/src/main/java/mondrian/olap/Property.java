@@ -102,6 +102,11 @@ public class Property extends EnumeratedValues.BasicValue {
     public static final Map<String, Property> mapUpperNameToProperties =
         new HashMap<String, Property>();
 
+    // PATCH: Map of names and synonyms for a case-sensitive match with one
+    // map lookup. The names take precedence over the synonyms.
+    private static final Map<String, Property> mapNameToProperties =
+        new HashMap<String, Property>();
+
     public static final int FORMAT_EXP_PARSED_ORDINAL = 0;
     /**
      * Definition of the internal property which
@@ -885,6 +890,13 @@ public class Property extends EnumeratedValues.BasicValue {
             mapUpperNameToProperties.put(
                 entry.getKey().toUpperCase(), entry.getValue());
         }
+
+        // PATCH: Populate the map for a case-sensitive match.
+        mapNameToProperties.putAll(synonyms);
+        for (String propertyName : enumeration.getNames()) {
+            mapNameToProperties.put(
+                propertyName, enumeration.getValue(propertyName, true));
+        }
     }
 
     /**
@@ -904,11 +916,8 @@ public class Property extends EnumeratedValues.BasicValue {
      */
     public static Property lookup(String name, boolean matchCase) {
         if (matchCase) {
-            Property property = enumeration.getValue(name, false);
-            if (property != null) {
-                return property;
-            }
-            return synonyms.get(name);
+            // PATCH: Look up a name and a synonym with one map lookup.
+            return mapNameToProperties.get(name);
         } else {
             // No need to check synonyms separately - the map contains them.
             return mapUpperNameToProperties.get(name.toUpperCase());

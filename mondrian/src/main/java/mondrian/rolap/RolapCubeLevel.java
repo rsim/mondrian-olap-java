@@ -15,6 +15,9 @@ import mondrian.olap.*;
 import mondrian.rolap.agg.*;
 import mondrian.spi.MemberFormatter;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 /**
  * RolapCubeLevel wraps a RolapLevel for a specific Cube.
  *
@@ -217,14 +220,66 @@ public class RolapCubeLevel extends RolapLevel {
     public RolapStar.Column getBaseStarKeyColumn(RolapCube baseCube) {
         RolapStar.Column column = null;
         if (getCube().isVirtual() && baseCube != null) {
-            RolapCubeLevel lvl = baseCube.findBaseCubeLevel(this);
-            if (lvl != null) {
-                column = lvl.getStarKeyColumn();
+            // PATCH: Cell requests of a virtual cube call this method for
+            // each context member. Reuse the column of the last base cube
+            // instead of the findBaseCubeLevel map lookup. The requests of
+            // measures of two base cubes alternate, so the columns of all
+            // base cubes are kept in a map as well.
+            final BaseCubeKeyColumn lastColumn = lastBaseCubeKeyColumn;
+            if (lastColumn != null && lastColumn.baseCube == baseCube
+                && lastColumn.isCurrent())
+            {
+                return lastColumn.column;
             }
+            BaseCubeKeyColumn baseCubeColumn =
+                baseCubeKeyColumns.get(baseCube);
+            if (baseCubeColumn == null || !baseCubeColumn.isCurrent()) {
+                // The dimensions are read before the lookup, so that a
+                // concurrent createDimension makes the missing column stale.
+                final Dimension[] baseCubeDimensions = baseCube.getDimensions();
+                RolapCubeLevel lvl = baseCube.findBaseCubeLevel(this);
+                baseCubeColumn = new BaseCubeKeyColumn(
+                    baseCube, lvl == null ? null : lvl.getStarKeyColumn(),
+                    baseCubeDimensions);
+                baseCubeKeyColumns.put(baseCube, baseCubeColumn);
+            }
+            lastBaseCubeKeyColumn = baseCubeColumn;
+            column = baseCubeColumn.column;
         } else {
             column = getStarKeyColumn();
         }
         return column;
+    }
+
+    // PATCH: One immutable object, so that a concurrent reader never sees
+    // the column of another base cube.
+    private volatile BaseCubeKeyColumn lastBaseCubeKeyColumn;
+    // PATCH: The columns of all base cubes, see getBaseStarKeyColumn.
+    private final Map<RolapCube, BaseCubeKeyColumn> baseCubeKeyColumns =
+        new ConcurrentHashMap<RolapCube, BaseCubeKeyColumn>();
+
+    // PATCH: A new class, see lastBaseCubeKeyColumn.
+    private static final class BaseCubeKeyColumn {
+        private final RolapCube baseCube;
+        private final RolapStar.Column column;
+        // Schema.createDimension can add the level to the base cube later. It
+        // replaces the dimensions array of the cube, so a missing column is
+        // looked up again when the array changes.
+        private final Dimension[] baseCubeDimensions;
+
+        private BaseCubeKeyColumn(
+            RolapCube baseCube, RolapStar.Column column,
+            Dimension[] baseCubeDimensions)
+        {
+            this.baseCube = baseCube;
+            this.column = column;
+            this.baseCubeDimensions = baseCubeDimensions;
+        }
+
+        private boolean isCurrent() {
+            return column != null
+                || baseCube.getDimensions() == baseCubeDimensions;
+        }
     }
 
     /**

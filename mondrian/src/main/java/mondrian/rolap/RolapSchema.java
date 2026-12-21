@@ -1027,6 +1027,12 @@ public class RolapSchema implements Schema {
         return mapNameToSet.get(name);
     }
 
+    // PATCH: A new method of the named set position check, see
+    // RolapEvaluatorRoot.usesNamedSetPosition.
+    boolean hasNamedSets() {
+        return !mapNameToSet.isEmpty();
+    }
+
     public NamedSet getNamedSet(IdentifierSegment segment) {
         // FIXME: write a map that efficiently maps segment->value, taking
         // into account case-sensitivity etc.

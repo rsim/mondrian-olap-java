@@ -301,8 +301,25 @@ statement hygiene, not a cache flush, and shared segments survive it.
   (`RolapEvaluatorRoot#getCompiled`, expressions compiled outside the normal
   query-compile path), and — on `RolapResult.RolapResultEvaluatorRoot` — one
   `RolapNamedSetEvaluator` per WITH SET, so a named set is evaluated once per
-  execution. All of these live and die with a single `RolapResult`; they are
-  never shared and never need flushing.
+  execution. With `mondrian.expCache.calculatedMembers.enable`, the
+  expression result cache also holds the values of calculated measures whose
+  formula does not depend on all hierarchies
+  (`RolapEvaluatorRoot#getCalculatedMemberEntry`). The expression result
+  cache also holds the results of `Descendants` of a member (on by default,
+  with `mondrian.expCache.enable`), and identical `Cache()` expressions share
+  their results (see [fork-changes.md](fork-changes.md)). A `Descendants`
+  call whose member depends on almost all hierarchies, for example
+  `StrToMember` of a calculated measure value, gets an entry for each cell.
+  The calculated measures and `Descendants` stop storing new values when
+  few of their stored values are reused
+  (`mondrian.expCache.reuseCheck.minStoredValues`). All of these
+  live and die with a single `RolapResult`; they are never shared and never
+  need flushing.
+- **Last segment of the cell lookup** — each thread keeps a soft reference
+  to the segment of its last cell lookup in its `RolapStar` bar
+  (`RolapStar#getCellFromCache`), and reads it first, because consecutive
+  cell requests usually read the same segment. It is cleared with the
+  segments of the bar when the query ends.
 
 ## 7. Property reference
 
@@ -318,6 +335,8 @@ Engine-wide properties (`MondrianProperties`, settable in
 | `SegmentCacheManagerNumberSqlThreads` | `mondrian.rolap.maxSqlThreads` | `100` | Size of the `sqlExecutor` pool that runs segment-populating SQL; exceeding it fails the query rather than queueing. |
 | `SegmentCacheManagerNumberCacheThreads` | `mondrian.rolap.maxCacheThreads` | `100` | Size of the `cacheExecutor` pool for external-cache I/O. |
 | `EnableRolapCubeMemberCache` | `mondrian.rolap.EnableRolapCubeMemberCache` | `true` | Must be set to `false` before member edit commands (`CacheControl#execute`) are allowed. |
+| `EnableCalculatedMemberCache` (fork PATCH) | `mondrian.expCache.calculatedMembers.enable` | `false` | Caches calculated measure values within a query when the formula does not depend on all hierarchies. Used only when `mondrian.expCache.enable` is true. |
+| `ExpCacheReuseCheckMinStoredValues` (fork PATCH) | `mondrian.expCache.reuseCheck.minStoredValues` | `100000` | After a calculated measure or a `Descendants` call has stored this many values within a query, and its hits are fewer than a tenth of its stored values, the expression cache stops storing its new values. A member of a list counts as a value. 0 turns the check off. |
 
 Per-connection properties (connect string, `RolapConnectionProperties`):
 

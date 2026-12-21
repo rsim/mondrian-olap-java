@@ -125,6 +125,12 @@ class ParallelPeriodFunDef extends FunDefBase {
                 return parallelPeriod(
                     member, ancestorLevel, evaluator, lagValue);
             }
+
+            // PATCH: Without memberCalc the member is the current member of
+            // the level's hierarchy, which is known only at evaluation time.
+            public boolean dependsOn(Hierarchy hierarchy) {
+                return memberCalc == null || super.dependsOn(hierarchy);
+            }
         };
     }
 

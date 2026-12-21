@@ -141,11 +141,25 @@ public class RolapStar {
         CellRequest request,
         RolapAggregationManager.PinSet pinSet)
     {
+        final Bar bar = localBars.get();
+        // PATCH: Consecutive cell requests usually read the same segment, so
+        // check the segment of the last found cell first. It does not need an
+        // AggregationKey or the iteration over all segments.
+        final SegmentWithData lastSegment = bar.getLastSegment();
+        if (lastSegment != null && lastSegment.matchesSimpleRequest(request)) {
+            Object o = lastSegment.getCellValue(request.getSingleValues());
+            if (o != null) {
+                if (pinSet != null) {
+                    ((AggregationManager.PinSetImpl) pinSet).add(lastSegment);
+                }
+                return o;
+            }
+        }
+
         // REVIEW: Is it possible to optimize this so not every cell lookup
         // causes an AggregationKey to be created?
         AggregationKey aggregationKey = new AggregationKey(request);
 
-        final Bar bar = localBars.get();
         for (SegmentWithData segment : Util.GcIterator.over(bar.segmentRefs)) {
             if (!segment.getConstrainedColumnsBitKey().equals(
                     request.getConstrainedColumnsBitKey()))
@@ -162,6 +176,8 @@ public class RolapStar {
                 if (pinSet != null) {
                     ((AggregationManager.PinSetImpl) pinSet).add(segment);
                 }
+                // PATCH: The next request of this thread reads this segment first.
+                bar.setLastSegment(segment);
                 return o;
             }
         }
@@ -212,6 +228,26 @@ public class RolapStar {
 
         private final List<SoftReference<SegmentWithData>> segmentRefs =
             new ArrayList<SoftReference<SegmentWithData>>();
+
+        // PATCH: A soft reference as in segmentRefs, so that the bar of an
+        // idle thread does not keep the segment data in memory.
+        private SoftReference<SegmentWithData> lastSegmentRef;
+
+        // PATCH: A new method of the last segment of the cell lookup.
+        private SegmentWithData getLastSegment() {
+            return lastSegmentRef == null ? null : lastSegmentRef.get();
+        }
+
+        // PATCH: A new method of the last segment of the cell lookup.
+        private void setLastSegment(SegmentWithData segment) {
+            lastSegmentRef = new SoftReference<SegmentWithData>(segment);
+        }
+
+        // PATCH: A new method of the last segment of the cell lookup.
+        private void clearSegments() {
+            segmentRefs.clear();
+            lastSegmentRef = null;
+        }
     }
 
     private final ThreadLocal<Bar> localBars =
@@ -551,7 +587,8 @@ public class RolapStar {
 
             // Clear aggregation cache for the current thread context.
             localBars.get().aggregations.clear();
-            localBars.get().segmentRefs.clear();
+            // PATCH: Also clears the last segment of the cell lookup.
+            localBars.get().clearSegments();
         }
     }
 

@@ -797,14 +797,22 @@ public class RolapEvaluator implements Evaluator {
             throw Util.unexpected( root.solveOrderMode );
         }
     }
-    final int savepoint = savepoint();
-    maxSolveMember.setContextIn( this );
-    final Calc calc = maxSolveMember.getCompiledExpression( root );
+    // PATCH: Reuse the value of a calculated measure whose formula does not depend on all hierarchies. RolapCubeHierarchy
+    // wraps the calculated members of other hierarchies in a RolapCubeMember. These, a compound slicer tuple, a visual
+    // total and other calculations are evaluated for each cell.
     final Object o;
-    try {
-      o = calc.evaluate( this );
-    } finally {
-      restore( savepoint );
+    if ( maxSolveMember instanceof RolapCalculatedMember ) {
+      final RolapEvaluatorRoot.CalculatedMemberEntry entry =
+          root.getCalculatedMemberEntry( (RolapCalculatedMember) maxSolveMember, this );
+      // In non-empty mode the cache key has the current members of all hierarchies, so a value would be reused only for
+      // the same tuple. TopCount, for example, evaluates its sort expression in non-empty mode for each tuple.
+      if ( entry.cacheDescriptor != null && !nonEmpty ) {
+        o = getCachedResult( entry.cacheDescriptor, maxSolveMember, entry.cacheReuse );
+      } else {
+        o = evaluateCalculation( maxSolveMember, entry.calc );
+      }
+    } else {
+      o = evaluateCalculation( maxSolveMember, maxSolveMember.getCompiledExpression( root ) );
     }
     if ( o == Util.nullValue ) {
       return null;
@@ -1035,40 +1043,183 @@ public class RolapEvaluator implements Evaluator {
     // in NON EMPTY mode the result depends on everything, e.g.
     // "NON EMPTY [Customer].[Name].members" may return different results
     // for 1997-01 and 1997-02
-    final List<Object> key;
+    // PATCH: The key has the cache key of the descriptor, not its expression, and an ExpResultCacheKey holds the
+    // parts.
+    final Member[] members;
     if ( nonEmpty ) {
-      key = new ArrayList<>( currentMembers.length + ( includeAggregationList ? 2 : 1 ) );
-      key.add( descriptor.getExp() );
-      // noinspection ManualArrayToCollectionCopy
-      for ( RolapMember currentMember : currentMembers ) {
-        key.add( currentMember );
-      }
+      members = currentMembers.clone();
     } else {
       final int[] hierarchyOrdinals = descriptor.getDependentHierarchyOrdinals();
-      key = new ArrayList<>( hierarchyOrdinals.length + ( includeAggregationList ? 2 : 1 ) );
-      key.add( descriptor.getExp() );
-      for ( final int hierarchyOrdinal : hierarchyOrdinals ) {
-        final Member member = currentMembers[hierarchyOrdinal];
+      members = new Member[hierarchyOrdinals.length];
+      for ( int i = 0; i < hierarchyOrdinals.length; i++ ) {
+        final Member member = currentMembers[hierarchyOrdinals[i]];
         assert member != null;
-        key.add( member );
+        members[i] = member;
       }
     }
+    // PATCH: In a query which uses the position of a named set, the expression identifies its results, as upstream.
+    // A formula can read the position through StrToMember, which the check of a shared key does not follow, so two
+    // identical expressions which are evaluated in different positions would share a result, see
+    // RolapEvaluatorRoot.isNamedSetPositionUsed.
+    final Object cacheKey = root.isNamedSetPositionUsed() ? descriptor.getExp() : descriptor.getCacheKey();
     // See MONDRIAN-2713
-    if ( includeAggregationList ) {
-      key.add( aggregationLists );
+    return new ExpResultCacheKey( cacheKey, members, includeAggregationList ? aggregationLists : null, nonEmpty );
+  }
+
+  // PATCH: Key of the expression result cache which computes its hash once. A list key computed the hash for the
+  // lookup in each cache map and again for the put of a missing result. The key compares the members, also the members
+  // of the aggregation lists, by identity,
+  // because members with the same unique name are equal: members with the same name under one parent, a query
+  // calculated member which redefines a cube calculated member, and a visual total and the member which it wraps.
+  // A role with a partial rollup creates a new LimitedRollupMember object on each read of a member, so the key
+  // compares such a member by the member which it wraps.
+  private static final class ExpResultCacheKey {
+    private final Object cacheKey;
+    private final Member[] members;
+    private final List<List<List<Member>>> aggregationLists;
+    // An expression which depends on all hierarchies has the same members in both modes, but in non-empty mode a
+    // function such as Descendants can return only the non-empty members.
+    private final boolean nonEmpty;
+    private final int hash;
+
+    private ExpResultCacheKey( Object cacheKey, Member[] members, List<List<List<Member>>> aggregationLists,
+        boolean nonEmpty ) {
+      this.cacheKey = cacheKey;
+      this.members = members;
+      this.aggregationLists = aggregationLists;
+      this.nonEmpty = nonEmpty;
+      int hash = nonEmpty ? 1 : 0;
+      hash = 31 * hash + cacheKey.hashCode();
+      for ( Member member : members ) {
+        hash = 31 * hash + memberHash( member );
+      }
+      this.hash = 31 * hash + ( aggregationLists == null ? 0 : aggregationListsHash( aggregationLists ) );
     }
-    return key;
+
+    @Override
+    public int hashCode() {
+      return hash;
+    }
+
+    @Override
+    public boolean equals( Object other ) {
+      if ( this == other ) {
+        return true;
+      }
+      if ( !( other instanceof ExpResultCacheKey ) ) {
+        return false;
+      }
+      final ExpResultCacheKey that = (ExpResultCacheKey) other;
+      if ( hash != that.hash || nonEmpty != that.nonEmpty || members.length != that.members.length ) {
+        return false;
+      }
+      for ( int i = 0; i < members.length; i++ ) {
+        if ( !sameMember( members[i], that.members[i] ) ) {
+          return false;
+        }
+      }
+      return cacheKey.equals( that.cacheKey ) && sameAggregationLists( aggregationLists, that.aggregationLists );
+    }
+
+    private static int aggregationListsHash( List<List<List<Member>>> aggregationLists ) {
+      int hash = 1;
+      for ( List<List<Member>> aggregationList : aggregationLists ) {
+        hash = 31 * hash + aggregationList.size();
+        for ( List<Member> tuple : aggregationList ) {
+          for ( Member member : tuple ) {
+            hash = 31 * hash + memberHash( member );
+          }
+        }
+      }
+      return hash;
+    }
+
+    private static boolean sameAggregationLists( List<List<List<Member>>> lists, List<List<List<Member>>> otherLists ) {
+      if ( lists == otherLists ) {
+        return true;
+      }
+      if ( lists == null || otherLists == null || lists.size() != otherLists.size() ) {
+        return false;
+      }
+      for ( int i = 0; i < lists.size(); i++ ) {
+        final List<List<Member>> list = lists.get( i );
+        final List<List<Member>> otherList = otherLists.get( i );
+        if ( list.size() != otherList.size() ) {
+          return false;
+        }
+        for ( int j = 0; j < list.size(); j++ ) {
+          final List<Member> tuple = list.get( j );
+          final List<Member> otherTuple = otherList.get( j );
+          if ( tuple.size() != otherTuple.size() ) {
+            return false;
+          }
+          for ( int k = 0; k < tuple.size(); k++ ) {
+            if ( !sameMember( tuple.get( k ), otherTuple.get( k ) ) ) {
+              return false;
+            }
+          }
+        }
+      }
+      return true;
+    }
+
+    private static int memberHash( Member member ) {
+      if ( member instanceof RolapHierarchy.LimitedRollupMember ) {
+        return 31 * System.identityHashCode( ( (RolapHierarchy.LimitedRollupMember) member ).member ) + 1;
+      }
+      return System.identityHashCode( member );
+    }
+
+    private static boolean sameMember( Member member, Member other ) {
+      return member == other
+        || member instanceof RolapHierarchy.LimitedRollupMember && other instanceof RolapHierarchy.LimitedRollupMember
+        && ( (RolapHierarchy.LimitedRollupMember) member ).member == ( (RolapHierarchy.LimitedRollupMember) other ).member;
+    }
+  }
+
+  // PATCH: Evaluates the formula of a calculated member in the context which the calculated member sets.
+  private Object evaluateCalculation( RolapCalculation calculation, Calc calc ) {
+    final int savepoint = savepoint();
+    calculation.setContextIn( this );
+    try {
+      return calc.evaluate( this );
+    } finally {
+      restore( savepoint );
+    }
   }
 
   public final Object getCachedResult( ExpCacheDescriptor cacheDescriptor ) {
+    // PATCH: A checked descriptor is not cached in a query which uses the position of a named set, see
+    // ExpCacheDescriptor.isCacheChecked. Delegates to the method which also evaluates a calculation and checks the
+    // reuse of the results.
+    if ( cacheDescriptor.isCacheChecked() && root.isNamedSetPositionUsed() ) {
+      return cacheDescriptor.evaluate( this );
+    }
+    return getCachedResult( cacheDescriptor, null, root.getCacheReuse( cacheDescriptor ) );
+  }
+
+  // PATCH: With a calculation, evaluates the expression in the context which the calculation sets. The cache key is
+  // computed from the context before the calculation sets it, so that a cache hit does not change the context. The
+  // calculation sets the context only of its own hierarchy, to a fixed member, so the key still identifies the
+  // context of the evaluation. With the reuse counts, a result is stored only while the results are reused, see
+  // RolapEvaluatorRoot.CacheReuse.
+  private Object getCachedResult( ExpCacheDescriptor cacheDescriptor, RolapCalculation calculation,
+      RolapEvaluatorRoot.CacheReuse cacheReuse ) {
     // Look up a cached result, and if not present, compute one and add to
     // cache. Use a dummy value to represent nulls.
     final Object key = getExpResultCacheKey( cacheDescriptor );
     Object result = root.getCacheResult( key );
+    if ( result != null && cacheReuse != null ) {
+      cacheReuse.countHit( result );
+    }
     if ( result == null ) {
       boolean aggCacheDirty = cellReader.isDirty();
       int aggregateCacheMissCountBefore = cellReader.getMissCount();
-      result = cacheDescriptor.evaluate( this );
+      if ( calculation != null ) {
+        result = evaluateCalculation( calculation, cacheDescriptor.getCalc() );
+      } else {
+        result = cacheDescriptor.evaluate( this );
+      }
       int aggregateCacheMissCountAfter = cellReader.getMissCount();
 
       boolean isValidResult;
@@ -1084,7 +1235,12 @@ public class RolapEvaluator implements Evaluator {
         // evaluation uses missing aggregates.
         isValidResult = false;
       }
-      root.putCacheResult( key, result == null ? nullResult : result, isValidResult );
+      if ( cacheReuse == null || cacheReuse.isStoring() ) {
+        root.putCacheResult( key, result == null ? nullResult : result, isValidResult );
+        if ( cacheReuse != null ) {
+          cacheReuse.countStored( result );
+        }
+      }
     } else if ( result == nullResult ) {
       result = null;
     }

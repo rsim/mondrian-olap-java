@@ -192,7 +192,9 @@ class GenerateFunDef extends FunDefBase {
             StringCalc stringCalc,
             StringCalc sepCalc)
         {
-            super(call, new Calc[]{iterCalc, stringCalc});
+            // PATCH: The separator is evaluated as the string expression, so
+            // the result also depends on its dependencies.
+            super(call, new Calc[]{iterCalc, stringCalc, sepCalc});
             this.iterCalc = iterCalc;
             this.stringCalc = stringCalc;
             this.sepCalc = sepCalc;

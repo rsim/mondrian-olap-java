@@ -10,7 +10,13 @@
 package mondrian.rolap;
 
 import mondrian.calc.*;
+import mondrian.calc.impl.ConstantCalc;
+import mondrian.calc.impl.MemberArrayValueCalc;
+import mondrian.calc.impl.MemberValueCalc;
+import mondrian.calc.impl.TupleValueCalc;
+import mondrian.calc.impl.ValueCalc;
 import mondrian.olap.*;
+import mondrian.olap.fun.CacheFunDef;
 import mondrian.server.Execution;
 import mondrian.server.Statement;
 import mondrian.spi.Dialect;
@@ -121,6 +127,239 @@ class RolapEvaluatorRoot {
     this.currentDialect = DialectManager.createDialect( schemaReader.getDataSource(), null );
 
     this.recursionCheckCommandCount = ( defaultMembers.length << 4 );
+  }
+
+  // PATCH: Compiled formulas of calculated members and the cache of their values, see getCalculatedMemberEntry.
+  private final boolean calculatedMemberCacheEnabled =
+      MondrianProperties.instance().EnableExpCache.get()
+          && MondrianProperties.instance().EnableCalculatedMemberCache.get();
+  private final Map<RolapCalculatedMember, CalculatedMemberEntry> calculatedMemberEntries =
+      new IdentityHashMap<RolapCalculatedMember, CalculatedMemberEntry>();
+
+  /**
+   * The compiled formula of a calculated member, and the expression cache descriptor for its values, or null when its
+   * values are not cached.
+   */
+  // PATCH: A new class of the calculated member cache.
+  static final class CalculatedMemberEntry {
+    final Calc calc;
+    final ExpCacheDescriptor cacheDescriptor;
+    final CacheReuse cacheReuse;
+
+    private CalculatedMemberEntry( Calc calc, ExpCacheDescriptor cacheDescriptor, CacheReuse cacheReuse ) {
+      this.calc = calc;
+      this.cacheDescriptor = cacheDescriptor;
+      this.cacheReuse = cacheReuse;
+    }
+  }
+
+  /**
+   * Counts the stored values and the cache hits of one cached expression within a query, and stops storing its new
+   * values when few of them are reused. A member of a stored list counts as a value, because a long list takes the
+   * memory of many values.
+   *
+   * <p>
+   * A query can evaluate a formula for all members of a large hierarchy before it reuses any value, for example in its
+   * first column. The check therefore starts only after many stored values. The values which are already stored stay in
+   * the cache, so the later evaluations still reuse them. The counts start again when the temporary values of an
+   * evaluation pass are removed, see clearResultCache, so each pass can store values.
+   */
+  // PATCH: A new class of the expression cache reuse check.
+  static final class CacheReuse {
+    // Fewer hits than a tenth of the stored values save less time than the stored values cost memory.
+    private static final int MAX_STORED_VALUES_PER_HIT = 10;
+
+    private final int minStoredValueCount;
+    private long storedValueCount;
+    private long hitValueCount;
+    private boolean storing = true;
+
+    private CacheReuse( int minStoredValueCount ) {
+      this.minStoredValueCount = minStoredValueCount;
+    }
+
+    boolean isStoring() {
+      return storing;
+    }
+
+    void countHit( Object value ) {
+      hitValueCount += valueCount( value );
+    }
+
+    void restart() {
+      storedValueCount = 0;
+      hitValueCount = 0;
+      storing = true;
+    }
+
+    void countStored( Object value ) {
+      storedValueCount += valueCount( value );
+      if ( storedValueCount >= minStoredValueCount && hitValueCount * MAX_STORED_VALUES_PER_HIT < storedValueCount ) {
+        storing = false;
+      }
+    }
+
+    private static int valueCount( Object value ) {
+      return value instanceof TupleList ? Math.max( ( (TupleList) value ).size(), 1 ) : 1;
+    }
+  }
+
+  // PATCH: The minimum stored value count of the reuse check, 0 when there is no check, see CacheReuse.
+  private final int reuseCheckMinStoredValueCount =
+      MondrianProperties.instance().ExpCacheReuseCheckMinStoredValues.get();
+  // PATCH: Identical expressions share the cached results, so they share the reuse counts, see
+  // ExpCacheDescriptor.getCacheKey.
+  private final Map<Object, CacheReuse> cacheReuses = new HashMap<Object, CacheReuse>();
+
+  /**
+   * Returns the reuse counts of an expression whose descriptor checks the reuse of its results, or null when it is not
+   * checked.
+   *
+   * @param cacheDescriptor
+   *          Expression cache descriptor
+   * @return Reuse counts, or null
+   */
+  // PATCH: A new method of the expression cache reuse check.
+  final CacheReuse getCacheReuse( ExpCacheDescriptor cacheDescriptor ) {
+    if ( reuseCheckMinStoredValueCount <= 0 || !cacheDescriptor.isCacheChecked() ) {
+      return null;
+    }
+    final Object cacheKey = cacheDescriptor.getCacheKey();
+    CacheReuse cacheReuse = cacheReuses.get( cacheKey );
+    if ( cacheReuse == null ) {
+      cacheReuse = new CacheReuse( reuseCheckMinStoredValueCount );
+      cacheReuses.put( cacheKey, cacheReuse );
+    }
+    return cacheReuse;
+  }
+
+
+  /**
+   * Returns the compiled formula of a calculated member and the cache descriptor of its values. One identity map
+   * lookup replaces the lookup of the compiled formula by its expression and the lookup of its cache descriptor.
+   *
+   * <p>
+   * The values are cached when the formula does not depend on the current member of a hierarchy other than the
+   * hierarchy of the calculated member. Then the value of the formula is reused for all current members of such
+   * hierarchies. The calculated member sets the context of its own hierarchy before its formula is evaluated, so that
+   * hierarchy is not counted.
+   *
+   * @param calculatedMember
+   *          Calculated member
+   * @param evaluator
+   *          Evaluator
+   * @return Compiled formula and cache descriptor
+   */
+  // PATCH: A new method of the calculated member cache.
+  final CalculatedMemberEntry getCalculatedMemberEntry( RolapCalculatedMember calculatedMember,
+      RolapEvaluator evaluator ) {
+    CalculatedMemberEntry entry = calculatedMemberEntries.get( calculatedMember );
+    if ( entry == null ) {
+      final Calc calc = calculatedMember.getCompiledExpression( this );
+      final ExpCacheDescriptor cacheDescriptor =
+          isCalculatedMemberCacheUsable() ? createCalculatedMemberCacheDescriptor( calculatedMember, calc, evaluator ) : null;
+      final CacheReuse cacheReuse =
+          cacheDescriptor != null && reuseCheckMinStoredValueCount > 0 ? new CacheReuse( reuseCheckMinStoredValueCount ) : null;
+      entry = new CalculatedMemberEntry( calc, cacheDescriptor, cacheReuse );
+      calculatedMemberEntries.put( calculatedMember, entry );
+    }
+    return entry;
+  }
+
+  // PATCH: A new method of the calculated member cache.
+  private boolean isCalculatedMemberCacheUsable() {
+    return calculatedMemberCacheEnabled && !isNamedSetPositionUsed();
+  }
+
+  // PATCH: A formula can read the position of a named set through the current member of a hierarchy or through
+  // StrToMember, which the check of each formula does not follow. A query whose formulas, named sets or cube
+  // calculated members use the position of a named set does not use the calculated member cache and the caches of
+  // the descriptors which are checked, see ExpCacheDescriptor.isCacheChecked.
+  private Boolean namedSetPositionUsed;
+
+  // PATCH: A new method of the calculated member cache and the expression cache checks.
+  final boolean isNamedSetPositionUsed() {
+    if ( namedSetPositionUsed == null ) {
+      namedSetPositionUsed = usesNamedSetPosition();
+    }
+    return namedSetPositionUsed;
+  }
+
+  // PATCH: A new method of the calculated member cache.
+  private boolean usesNamedSetPosition() {
+    final List<Exp> exps = new ArrayList<Exp>();
+    for ( Formula formula : query.getFormulas() ) {
+      exps.add( formula.getExpression() );
+      if ( formula.isMember() ) {
+        addFormatExp( exps, formula.getMdxMember() );
+      }
+    }
+    // An axis can read the position of a named set, for example in Generate, while a cached result skips the side
+    // effects of an expression on the position, such as Item of the named set.
+    for ( QueryAxis axis : query.getAxes() ) {
+      exps.add( axis.getSet() );
+    }
+    if ( query.getSlicerAxis() != null ) {
+      exps.add( query.getSlicerAxis().getSet() );
+    }
+    final NamedSet[] cubeNamedSets = cube.getNamedSets();
+    for ( NamedSet namedSet : cubeNamedSets ) {
+      exps.add( namedSet.getExp() );
+    }
+    // The schema resolves the formula of a cube calculated member without the query, so the formula can read only the
+    // position of a cube or a schema named set. A cube can have many calculated members, and every query runs this
+    // check.
+    if ( cubeNamedSets.length > 0 || cube.getSchema().hasNamedSets() ) {
+      for ( Member member : cube.getSchemaReader( connection.getRole() ).getCalculatedMembers() ) {
+        if ( member.getExpression() != null ) {
+          exps.add( member.getExpression() );
+        }
+        addFormatExp( exps, member );
+      }
+    }
+    return CacheFunDef.usesNamedSetPosition( exps );
+  }
+
+  // PATCH: The format expression of a calculated member is evaluated in the context of the cell, so it can read the
+  // position of a named set as the formula does.
+  private static void addFormatExp( List<Exp> exps, Member member ) {
+    final Object formatExp = member.getPropertyValue( Property.FORMAT_EXP_PARSED.name );
+    if ( formatExp instanceof Exp ) {
+      exps.add( (Exp) formatExp );
+    }
+  }
+
+  // PATCH: A new method of the calculated member cache.
+  private ExpCacheDescriptor createCalculatedMemberCacheDescriptor( RolapCalculatedMember calculatedMember, Calc calc,
+      RolapEvaluator evaluator ) {
+    // A cache key has no position of a named set, see CacheFunDef.usesNamedSetPositionOrSetAlias.
+    if ( isValueCalc( calc ) || CacheFunDef.usesNamedSetPositionOrSetAlias( calculatedMember.getExpression() ) ) {
+      return null;
+    }
+    // The descriptor has its own key: a function such as Rank keys its own cached results by the expression, which is
+    // the whole formula when the formula is only a call of that function.
+    final ExpCacheDescriptor descriptor =
+        new ExpCacheDescriptor( calculatedMember.getExpression(), calc, evaluator, new Object() );
+    final int calculationHierarchyOrdinal = calculatedMember.getHierarchyOrdinal();
+    int dependentHierarchyCount = 0;
+    for ( int hierarchyOrdinal : descriptor.getDependentHierarchyOrdinals() ) {
+      if ( hierarchyOrdinal != calculationHierarchyOrdinal ) {
+        dependentHierarchyCount++;
+      }
+    }
+    if ( dependentHierarchyCount < defaultMembers.length - 1 ) {
+      return descriptor;
+    }
+    return null;
+  }
+
+  // The cache key has the current member of each dependent hierarchy, so it costs more than a cell value lookup or a
+  // constant. A cached cell value is also reused only in the cells of the hierarchies which its tuple sets.
+  // PATCH: A new method of the calculated member cache.
+  private static boolean isValueCalc( Calc calc ) {
+    return calc.isWrapperFor( MemberValueCalc.class ) || calc.isWrapperFor( MemberArrayValueCalc.class )
+        || calc.isWrapperFor( TupleValueCalc.class ) || calc.isWrapperFor( ValueCalc.class )
+        || calc.isWrapperFor( ConstantCalc.class );
   }
 
   /**
@@ -247,6 +486,18 @@ class RolapEvaluatorRoot {
     }
   }
 
+  // PATCH: A new method of the expression cache reuse check.
+  private void restartCacheReuses() {
+    for ( CacheReuse cacheReuse : cacheReuses.values() ) {
+      cacheReuse.restart();
+    }
+    for ( CalculatedMemberEntry entry : calculatedMemberEntries.values() ) {
+      if ( entry.cacheReuse != null ) {
+        entry.cacheReuse.restart();
+      }
+    }
+  }
+
   /**
    * Gets result from cache.
    *
@@ -257,7 +508,10 @@ class RolapEvaluatorRoot {
   public final Object getCacheResult( Object key ) {
     Object result = expResultCache.get( key );
     if ( result == null ) {
-      result = tmpExpResultCache.get( key );
+      // PATCH: The temporary results exist only during a dirty pass, skip the lookup when there are none.
+      if ( !tmpExpResultCache.isEmpty() ) {
+        result = tmpExpResultCache.get( key );
+      }
       expResultCacheMissCount++;
     } else {
       expResultCacheHitCount++; // Only count valid results
@@ -274,6 +528,9 @@ class RolapEvaluatorRoot {
   public final void clearResultCache( boolean clearValidResult ) {
     if ( clearValidResult ) {
       expResultCache.clear();
+    } else {
+      // PATCH: The temporary values of a pass are removed, so the reuse counts start again, see CacheReuse.
+      restartCacheReuses();
     }
     tmpExpResultCache.clear();
     // PATCH: Lookup cube roots cache results that depend on the same cell reader, so they are cleared together.

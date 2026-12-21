@@ -48,7 +48,10 @@ public abstract class CubeBase extends OlapElementBase implements Cube {
     protected final String name;
     private final String uniqueName;
     private final String description;
-    protected Dimension[] dimensions;
+    // PATCH: RolapCube.createDimension replaces the array, and
+    // RolapCubeLevel.getBaseStarKeyColumn of another thread compares it by
+    // identity to look up a missing column again.
+    protected volatile Dimension[] dimensions;
 
     /**
      * Creates a CubeBase.

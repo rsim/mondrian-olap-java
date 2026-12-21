@@ -16,6 +16,8 @@ import mondrian.olap.NamedSet;
 import mondrian.olap.Query;
 import mondrian.server.Statement;
 
+import java.util.Date;
+
 /**
  * Evaluator root for the target cube of the LookupCube function.
  *
@@ -59,6 +61,16 @@ class LookupCubeEvaluatorRoot extends RolapResult.RolapResultEvaluatorRoot {
     @Override
     RolapEvaluatorRoot getLookupCubeOwner() {
         return owner;
+    }
+
+    /**
+     * Returns the start time of the source query. The source query creates
+     * this root at its first lookup in the target cube, which can be much
+     * later than the start of the query.
+     */
+    @Override
+    public Date getQueryStartTime() {
+        return owner.getQueryStartTime();
     }
 
     @Override

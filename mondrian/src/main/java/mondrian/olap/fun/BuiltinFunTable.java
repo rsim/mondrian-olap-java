@@ -1690,7 +1690,10 @@ public class BuiltinFunTable extends FunTableImpl {
                         // don't short-circuit evaluation if we're evaluating
                         // the axes; that way, we can combine all measures
                         // referenced in the AND expression in a single query
-                        if (!evaluator.isEvalAxes() && !b0) {
+                        // PATCH: Short-circuit also during the evaluation of
+                        // the axes and cells when the cell reader has no
+                        // pending cell requests.
+                        if (!b0 && !collectsCellRequests(evaluator)) {
                             return false;
                         }
                         boolean b1 = calc1.evaluateBoolean(evaluator);
@@ -1720,7 +1723,10 @@ public class BuiltinFunTable extends FunTableImpl {
                         // don't short-circuit evaluation if we're evaluating
                         // the axes; that way, we can combine all measures
                         // referenced in the OR expression in a single query
-                        if (!evaluator.isEvalAxes() && b0) {
+                        // PATCH: Short-circuit also during the evaluation of
+                        // the axes and cells when the cell reader has no
+                        // pending cell requests.
+                        if (b0 && !collectsCellRequests(evaluator)) {
                             return true;
                         }
                         boolean b1 = calc1.evaluateBoolean(evaluator);
@@ -2182,6 +2188,16 @@ public class BuiltinFunTable extends FunTableImpl {
             }
             builder.define(funDef);
         }
+    }
+
+    // PATCH: The AND and OR operators evaluate both operands only when the
+    // cell reader collects cell requests: the second operand adds its cell
+    // requests to the same batch. RolapResult evaluates every cell with
+    // evalAxes set, so without the dirty check the second operand is
+    // evaluated also when all cells are already loaded, and its result is
+    // not needed.
+    private static boolean collectsCellRequests(Evaluator evaluator) {
+        return evaluator.isEvalAxes() && evaluator.isDirty();
     }
 
     // PATCH: Shared by the "||" operator and the string "+" operator. The
