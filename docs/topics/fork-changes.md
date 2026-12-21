@@ -407,11 +407,14 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   `getPropertyValue` (`RolapMemberBase#hasBasePropertyValues`).
 - **Dependency fixes** — `NamedSet.Current` and `NamedSet.CurrentOrdinal`
   depend on all hierarchies, because their result depends on the iteration
-  position of the named set. `ParallelPeriod(<Level>)` depends on all
-  hierarchies when the level's hierarchy is not known at compile time (e.g.
-  `Levels("...")`), because it then reads the current member of that
-  hierarchy. `PeriodsToDate(<Level>)` does the same. `Existing` also depends
-  on the dependencies of its set argument.
+  position of the named set. `Rank` does not cache a set or a sort result
+  which uses the position of a named set, because `Filter` and similar
+  functions remove that dependency (see the shared `Cache()` results).
+  `ParallelPeriod(<Level>)` depends on all hierarchies when the level's
+  hierarchy is not known at compile time (e.g. `Levels("...")`), because it
+  then reads the current member of that hierarchy. `PeriodsToDate(<Level>)`
+  does the same. `Existing` also depends on the dependencies of its set
+  argument.
 - **`HierarchyDependentFunction`** (new interface, `mondrian.spi`) — a
   user-defined function implements it to declare the hierarchies that its
   result depends on. `UdfResolver` depends on all hierarchies for any other

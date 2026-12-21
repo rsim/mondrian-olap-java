@@ -57,12 +57,15 @@ public class RankFunDef extends FunDefBase {
     final Calc keyCalc = compiler.compileScalar( call.getArg( 2 ), true );
     Calc sortedListCalc = new SortedListCalc( call, listCalc, keyCalc );
     final ExpCacheDescriptor cacheDescriptor = new ExpCacheDescriptor( call, sortedListCalc, compiler.getEvaluator() );
+    // PATCH: Functions such as Filter remove the dependency which stands for the position of a named set, so a sort
+    // result which uses the position is not cached, see CacheFunDef.usesNamedSetPosition.
+    final boolean cacheResult = !CacheFunDef.usesNamedSetPosition( call );
     if ( type0 instanceof TupleType ) {
       final TupleCalc tupleCalc = compiler.compileTuple( call.getArg( 0 ) );
-      return new Rank3TupleCalc( call, tupleCalc, keyCalc, cacheDescriptor );
+      return new Rank3TupleCalc( call, tupleCalc, keyCalc, cacheDescriptor, cacheResult );
     } else {
       final MemberCalc memberCalc = compiler.compileMember( call.getArg( 0 ) );
-      return new Rank3MemberCalc( call, memberCalc, keyCalc, cacheDescriptor );
+      return new Rank3MemberCalc( call, memberCalc, keyCalc, cacheDescriptor, cacheResult );
     }
   }
 
@@ -72,7 +75,8 @@ public class RankFunDef extends FunDefBase {
     final ListCalc listCalc0 = compiler.compileList( listExp );
     Calc listCalc1 = new RankedListCalc( listCalc0, tuple );
     final Calc listCalc;
-    if ( MondrianProperties.instance().EnableExpCache.get() ) {
+    // PATCH: A set which uses the position of a named set is not cached, see compileCall3.
+    if ( MondrianProperties.instance().EnableExpCache.get() && !CacheFunDef.usesNamedSetPosition( listExp ) ) {
       final ExpCacheDescriptor key = new ExpCacheDescriptor( listExp, listCalc1, compiler.getEvaluator() );
       listCalc = new CacheCalc( listExp, key );
     } else {
@@ -175,13 +179,16 @@ public class RankFunDef extends FunDefBase {
     private final TupleCalc tupleCalc;
     private final Calc sortCalc;
     private final ExpCacheDescriptor cacheDescriptor;
+    // PATCH: Whether the sort result is cached, see compileCall3.
+    private final boolean cacheResult;
 
     public Rank3TupleCalc( ResolvedFunCall call, TupleCalc tupleCalc, Calc sortCalc,
-        ExpCacheDescriptor cacheDescriptor ) {
+        ExpCacheDescriptor cacheDescriptor, boolean cacheResult ) {
       super( call, new Calc[] { tupleCalc, sortCalc } );
       this.tupleCalc = tupleCalc;
       this.sortCalc = sortCalc;
       this.cacheDescriptor = cacheDescriptor;
+      this.cacheResult = cacheResult;
     }
 
     public int evaluateInteger( Evaluator evaluator ) {
@@ -196,7 +203,8 @@ public class RankFunDef extends FunDefBase {
         // Evaluate the list (or retrieve from cache).
         // If there is an exception while calculating the
         // list, propagate it up.
-        final TupleSortResult sortResult = (TupleSortResult) evaluator.getCachedResult( cacheDescriptor );
+        final TupleSortResult sortResult = (TupleSortResult) ( cacheResult
+          ? evaluator.getCachedResult( cacheDescriptor ) : cacheDescriptor.getCalc().evaluate( evaluator ) );
         if ( debug ) {
           sortResult.print( new PrintWriter( System.out ) );
         }
@@ -252,13 +260,16 @@ public class RankFunDef extends FunDefBase {
     private final MemberCalc memberCalc;
     private final Calc sortCalc;
     private final ExpCacheDescriptor cacheDescriptor;
+    // PATCH: Whether the sort result is cached, see compileCall3.
+    private final boolean cacheResult;
 
     public Rank3MemberCalc( ResolvedFunCall call, MemberCalc memberCalc, Calc sortCalc,
-        ExpCacheDescriptor cacheDescriptor ) {
+        ExpCacheDescriptor cacheDescriptor, boolean cacheResult ) {
       super( call, new Calc[] { memberCalc, sortCalc } );
       this.memberCalc = memberCalc;
       this.sortCalc = sortCalc;
       this.cacheDescriptor = cacheDescriptor;
+      this.cacheResult = cacheResult;
     }
 
     public int evaluateInteger( Evaluator evaluator ) {
@@ -272,7 +283,8 @@ public class RankFunDef extends FunDefBase {
         // Evaluate the list (or retrieve from cache).
         // If there was an exception while calculating the
         // list, propagate it up.
-        final MemberSortResult sortResult = (MemberSortResult) evaluator.getCachedResult( cacheDescriptor );
+        final MemberSortResult sortResult = (MemberSortResult) ( cacheResult
+          ? evaluator.getCachedResult( cacheDescriptor ) : cacheDescriptor.getCalc().evaluate( evaluator ) );
         if ( debug ) {
           sortResult.print( new PrintWriter( System.out ) );
         }
