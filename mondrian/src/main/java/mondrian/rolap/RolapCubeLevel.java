@@ -226,12 +226,14 @@ public class RolapCubeLevel extends RolapLevel {
             // measures of two base cubes alternate, so the columns of all
             // base cubes are kept in a map as well.
             final BaseCubeKeyColumn lastColumn = lastBaseCubeKeyColumn;
-            if (lastColumn != null && lastColumn.baseCube == baseCube) {
+            if (lastColumn != null && lastColumn.baseCube == baseCube
+                && lastColumn.isCurrent())
+            {
                 return lastColumn.column;
             }
             BaseCubeKeyColumn baseCubeColumn =
                 baseCubeKeyColumns.get(baseCube);
-            if (baseCubeColumn == null) {
+            if (baseCubeColumn == null || !baseCubeColumn.isCurrent()) {
                 RolapCubeLevel lvl = baseCube.findBaseCubeLevel(this);
                 baseCubeColumn = new BaseCubeKeyColumn(
                     baseCube, lvl == null ? null : lvl.getStarKeyColumn());
@@ -256,10 +258,20 @@ public class RolapCubeLevel extends RolapLevel {
     private static final class BaseCubeKeyColumn {
         private final RolapCube baseCube;
         private final RolapStar.Column column;
+        // Schema.createDimension can add the level to the base cube later. It
+        // replaces the dimensions array of the cube, so a missing column is
+        // looked up again when the array changes.
+        private final Dimension[] baseCubeDimensions;
 
         private BaseCubeKeyColumn(RolapCube baseCube, RolapStar.Column column) {
             this.baseCube = baseCube;
             this.column = column;
+            this.baseCubeDimensions = baseCube.getDimensions();
+        }
+
+        private boolean isCurrent() {
+            return column != null
+                || baseCube.getDimensions() == baseCubeDimensions;
         }
     }
 
