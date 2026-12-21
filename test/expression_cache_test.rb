@@ -262,6 +262,28 @@ describe "Expression cache" do
       @properties.EnableCalculatedMemberCache.set(@cache_enabled_before)
     end
 
+    # Without the in-memory rollup, each Aggregate sets the Customer member to All and adds its customer to the
+    # aggregation lists, and then the Gender member evaluates the cached measure. Only the aggregation lists distinguish
+    # the two evaluations.
+    it "should evaluate a cached calculated measure for each aggregated member" do
+      in_memory_rollup_before = @properties.EnableInMemoryRollup.get
+      @properties.EnableInMemoryRollup.set(false)
+      @properties.EnableCalculatedMemberCache.set(true)
+      result = @schema_olap.execute <<~MDX
+        WITH MEMBER [Customer].[Customer 3] AS 'Aggregate({[Customer].[Customer].&[3]})', SOLVE_ORDER = 10
+        MEMBER [Customer].[Customer 6] AS 'Aggregate({[Customer].[Customer].&[6]})', SOLVE_ORDER = 10
+        MEMBER [Measures].[m] AS '([Measures].[Unit Sales], [Gender].[All Genders]) + 0'
+        MEMBER [Gender].[m] AS '[Measures].[m]', SOLVE_ORDER = 5
+        SELECT {[Gender].[m]} ON COLUMNS, {[Customer].[Customer 3], [Customer].[Customer 6]} ON ROWS
+        FROM [Sales]
+        WHERE [Measures].[Unit Sales]
+      MDX
+      assert_equal [[50], [22]], result.values
+    ensure
+      @properties.EnableInMemoryRollup.set(in_memory_rollup_before)
+      @properties.EnableCalculatedMemberCache.set(@cache_enabled_before)
+    end
+
     # The customers 3 and 6 are named F, so both formulas have the same MDX text.
     it "should evaluate the identical set expressions of the two members separately" do
       result = @schema_olap.execute <<~MDX

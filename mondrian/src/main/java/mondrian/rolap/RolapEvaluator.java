@@ -1067,7 +1067,8 @@ public class RolapEvaluator implements Evaluator {
   }
 
   // PATCH: Key of the expression result cache which computes its hash once. A list key computed the hash for the
-  // lookup in each cache map and again for the put of a missing result. The key compares the members by identity,
+  // lookup in each cache map and again for the put of a missing result. The key compares the members, also the members
+  // of the aggregation lists, by identity,
   // because members with the same unique name are equal: members with the same name under one parent, a query
   // calculated member which redefines a cube calculated member, and a visual total and the member which it wraps.
   // A role with a partial rollup creates a new LimitedRollupMember object on each read of a member, so the key
@@ -1075,10 +1076,10 @@ public class RolapEvaluator implements Evaluator {
   private static final class ExpResultCacheKey {
     private final Object cacheKey;
     private final Member[] members;
-    private final Object aggregationLists;
+    private final List<List<List<Member>>> aggregationLists;
     private final int hash;
 
-    private ExpResultCacheKey( Object cacheKey, Member[] members, Object aggregationLists ) {
+    private ExpResultCacheKey( Object cacheKey, Member[] members, List<List<List<Member>>> aggregationLists ) {
       this.cacheKey = cacheKey;
       this.members = members;
       this.aggregationLists = aggregationLists;
@@ -1086,7 +1087,7 @@ public class RolapEvaluator implements Evaluator {
       for ( Member member : members ) {
         hash = 31 * hash + memberHash( member );
       }
-      this.hash = 31 * hash + ( aggregationLists == null ? 0 : aggregationLists.hashCode() );
+      this.hash = 31 * hash + ( aggregationLists == null ? 0 : aggregationListsHash( aggregationLists ) );
     }
 
     @Override
@@ -1111,7 +1112,49 @@ public class RolapEvaluator implements Evaluator {
           return false;
         }
       }
-      return cacheKey.equals( that.cacheKey ) && Objects.equals( aggregationLists, that.aggregationLists );
+      return cacheKey.equals( that.cacheKey ) && sameAggregationLists( aggregationLists, that.aggregationLists );
+    }
+
+    private static int aggregationListsHash( List<List<List<Member>>> aggregationLists ) {
+      int hash = 1;
+      for ( List<List<Member>> aggregationList : aggregationLists ) {
+        hash = 31 * hash + aggregationList.size();
+        for ( List<Member> tuple : aggregationList ) {
+          for ( Member member : tuple ) {
+            hash = 31 * hash + memberHash( member );
+          }
+        }
+      }
+      return hash;
+    }
+
+    private static boolean sameAggregationLists( List<List<List<Member>>> lists, List<List<List<Member>>> otherLists ) {
+      if ( lists == otherLists ) {
+        return true;
+      }
+      if ( lists == null || otherLists == null || lists.size() != otherLists.size() ) {
+        return false;
+      }
+      for ( int i = 0; i < lists.size(); i++ ) {
+        final List<List<Member>> list = lists.get( i );
+        final List<List<Member>> otherList = otherLists.get( i );
+        if ( list.size() != otherList.size() ) {
+          return false;
+        }
+        for ( int j = 0; j < list.size(); j++ ) {
+          final List<Member> tuple = list.get( j );
+          final List<Member> otherTuple = otherList.get( j );
+          if ( tuple.size() != otherTuple.size() ) {
+            return false;
+          }
+          for ( int k = 0; k < tuple.size(); k++ ) {
+            if ( !sameMember( tuple.get( k ), otherTuple.get( k ) ) ) {
+              return false;
+            }
+          }
+        }
+      }
+      return true;
     }
 
     private static int memberHash( Member member ) {
