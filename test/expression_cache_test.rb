@@ -312,6 +312,50 @@ describe "Expression cache" do
     end
   end
 
+  # The schema definition DSL has no schema named sets, so the schema is XML. Only the cube calculated member reads the
+  # position of the schema named set, and the query reaches it through StrToMember. The cube has no named sets. A cube
+  # calculated member of the schema cannot name a schema named set, which the schema creates after the cubes.
+  describe "with a cube calculated member which reads the position of a schema named set" do
+    before(:all) do
+      schema = <<~XML
+        <Schema name="Schema Named Set">
+          <Cube name="Sales">
+            <Table name="sales_fact_1997"/>
+            <Dimension name="Gender" foreignKey="customer_id">
+              <Hierarchy hasAll="true" allMemberName="All Genders" primaryKey="customer_id">
+                <Table name="customer"/>
+                <Level name="Gender" column="gender" uniqueMembers="true"/>
+              </Hierarchy>
+            </Dimension>
+            <Measure name="Unit Sales" column="unit_sales" aggregator="sum"/>
+          </Cube>
+          <NamedSet name="Genders" formula="{[Gender].[F], [Gender].[F]}"/>
+        </Schema>
+      XML
+      @named_set_olap = Mondrian::OLAP::Connection.create(CONNECTION_PARAMS.except(:catalog).merge(catalog_content: schema))
+      @named_set_olap.raw_mondrian_connection.getSchema.lookupCube('Sales', true).createCalculatedMember(
+        '<CalculatedMember name="Ordinal" dimension="Measures" formula="[Genders].CurrentOrdinal"/>'
+      )
+    end
+
+    # The test adds a calculated member to the pooled schema.
+    after(:all) do
+      @named_set_olap.flush_schema
+      @named_set_olap.close
+    end
+
+    it "should evaluate identical set expressions in each position" do
+      condition = 'StrToMember("[Measures].[Ordinal]") = 0'
+      result = @named_set_olap.execute <<~MDX
+        WITH MEMBER [Measures].[Counts] AS 'Sum([Genders], IIf(#{condition},
+          Count(Filter({[Gender].[F]}, #{condition})), 10 * Count(Filter({[Gender].[F]}, #{condition}))))'
+        SELECT {[Measures].[Counts]} ON COLUMNS
+        FROM [Sales]
+      MDX
+      assert_equal 1, result.values.first
+    end
+  end
+
   # The schema definition DSL has no cube usages, so the schema is XML. Sum of a set which uses a named set position
   # reads the set as a list, so it pushes the unrelated Gender members to All for the Warehouse measure.
   describe "in a virtual cube which ignores unrelated dimensions" do

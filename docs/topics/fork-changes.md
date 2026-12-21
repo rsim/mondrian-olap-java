@@ -447,8 +447,8 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   position while a cached result skips the side effects of an expression on
   the position, such as `Item` of the named set.
   The schema resolves a cube calculated member without the query, so the
-  query check reads the cube calculated members only when the cube has named
-  sets. Only
+  query check reads the cube calculated members only when the cube or the
+  schema has named sets. Only
   a `RolapCalculatedMember` is cached: one identity map holds its compiled
   formula and cache descriptor, which replaces the lookup of the compiled
   formula by `CompiledExpKey`. A visual total can change its expression, so it

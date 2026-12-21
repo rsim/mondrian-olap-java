@@ -304,8 +304,9 @@ class RolapEvaluatorRoot {
       exps.add( namedSet.getExp() );
     }
     // The schema resolves the formula of a cube calculated member without the query, so the formula can read only the
-    // position of a cube named set. A cube can have many calculated members, and every query runs this check.
-    if ( cubeNamedSets.length > 0 ) {
+    // position of a cube or a schema named set. A cube can have many calculated members, and every query runs this
+    // check.
+    if ( cubeNamedSets.length > 0 || cube.getSchema().hasNamedSets() ) {
       for ( Member member : cube.getSchemaReader( connection.getRole() ).getCalculatedMembers() ) {
         if ( member.getExpression() != null ) {
           exps.add( member.getExpression() );
