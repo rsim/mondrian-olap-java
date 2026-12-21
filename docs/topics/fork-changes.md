@@ -407,8 +407,9 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   up names and synonyms in one map (names take precedence).
   `RolapMemberBase#getName` reads the name from the property map, and
   `RolapCubeMember#getPropertyValue` passes the looked up property to
-  `RolapMemberBase`, when the member class does not override
-  `getPropertyValue` (`RolapMemberBase#hasBasePropertyValues`).
+  `RolapMemberBase`, when the member class is `RolapMemberBase` itself
+  (`RolapMemberBase#hasBasePropertyValues`). A subclass can override
+  `getPropertyValue`, so its members use the lookup by name.
 - **Dependency fixes** — `NamedSet.Current` and `NamedSet.CurrentOrdinal`
   depend on all hierarchies, because their result depends on the iteration
   position of the named set. `Rank` does not cache a set or a sort result

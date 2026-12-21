@@ -355,8 +355,10 @@ public class RolapMemberBase
             propertyName, matchCase, Property.lookup(propertyName, matchCase));
     }
 
-    // PATCH: Whether a subclass does not override getPropertyValue. Then
-    // getName and RolapCubeMember can skip the Property.lookup map lookup.
+    // PATCH: Whether the member class is RolapMemberBase itself, which does
+    // not override getPropertyValue. Then getName and RolapCubeMember can
+    // skip the Property.lookup map lookup. A subclass can override
+    // getPropertyValue, so its members use the lookup by name.
     final boolean hasBasePropertyValues() {
         return getClass() == RolapMemberBase.class;
     }
