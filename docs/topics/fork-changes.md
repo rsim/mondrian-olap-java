@@ -413,6 +413,8 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   position of the named set. `Rank` does not cache a set or a sort result
   whose set or key uses the position of a named set, because `Filter` and
   similar functions remove that dependency (see the shared `Cache()` results).
+  A position which the set or the key reads through `StrToMember` is not
+  detected, so `Rank` caches such a set or sort result, as upstream.
   `ParallelPeriod(<Level>)` depends on all hierarchies when the level's
   hierarchy is not known at compile time (e.g. `Levels("...")`), because it
   then reads the current member of that hierarchy. `PeriodsToDate(<Level>)`
@@ -445,7 +447,8 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   the position of a named set does not use the cache
   (`RolapEvaluatorRoot#isCalculatedMemberCacheUsable`). An axis can read the
   position while a cached result skips the side effects of an expression on
-  the position, such as `Item` of the named set.
+  the position, such as `Item` of the named set. The check does not read the
+  expressions of `LookupCube`, which the target cube compiles separately.
   The schema resolves a cube calculated member without the query, so the
   query check reads the cube calculated members only when the cube or the
   schema has named sets. Only
