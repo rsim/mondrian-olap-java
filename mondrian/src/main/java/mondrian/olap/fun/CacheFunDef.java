@@ -70,20 +70,22 @@ public class CacheFunDef extends FunDefBase {
         if (usesNamedSetPosition(exp)) {
             return compiler.compile(exp);
         }
+        // PATCH: Identical expressions share the cached list, so a caller
+        // which reads it as a list gets a copy. A function such as Tail
+        // returns its input list unchanged, and Hierarchize then sorts that
+        // list in place. A caller which only iterates the set, such as Count
+        // or Sum, gets the cached list itself. The list of a named set sets
+        // the position of the named set while the caller iterates it, and a
+        // copy would not. An expression which names a named set, such as
+        // {[S]} or Tail([S]), can return that list, so its result is not
+        // copied, and it keeps its own cache entry, as before the shared keys.
+        final boolean set = call.getType() instanceof SetType;
+        final boolean copy = set && !namesNamedSet(exp);
         // PATCH: Identical expressions share the results, see cacheKey.
         final ExpCacheDescriptor cacheDescriptor =
-                new ExpCacheDescriptor(exp, compiler, cacheKey(exp, compiler));
-        if (call.getType() instanceof SetType) {
-            // PATCH: Identical expressions share the cached list, so a caller
-            // which reads it as a list gets a copy. A function such as Tail
-            // returns its input list unchanged, and Hierarchize then sorts
-            // that list in place. A caller which only iterates the set, such
-            // as Count or Sum, gets the cached list itself. The list of a
-            // named set sets the position of the named set while the caller
-            // iterates it, and a copy would not. An expression which names a
-            // named set, such as {[S]} or Tail([S]), can return that list,
-            // so its result is not copied.
-            final boolean copy = !namesNamedSet(exp);
+                new ExpCacheDescriptor(
+                    exp, compiler, !set || copy ? cacheKey(exp, compiler) : exp);
+        if (set) {
             return new GenericIterCalc(call) {
                 public Object evaluate(Evaluator evaluator) {
                     return evaluator.getCachedResult(cacheDescriptor);

@@ -78,6 +78,18 @@ describe "Member navigation" do
     assert_equal 2, result.values.first
   end
 
+  # The result of an expression which names a named set is not copied, so two such Cache() expressions do not share it.
+  it "should not change the Cache() list of another formula with a named set when a function sorts it" do
+    result = @olap.execute(<<~MDX).values
+      WITH SET [S] AS 'Descendants([Customers].[USA].[OR], [Customers].[City], SELF_AND_BEFORE)'
+      MEMBER [Measures].[m0] AS 'Hierarchize(Tail(Cache(Filter([S], 1 = 1)), 100), POST).Item(0).Name'
+      MEMBER [Measures].[m1] AS 'Cache(Filter([S], 1 = 1)).Item(0).Name'
+      SELECT {[Measures].[m0], [Measures].[m1]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    assert_equal %w(Albany OR), result
+  end
+
   # Identical Cache() expressions share the cached list.
   it "should not change a shared Cache() list when a function sorts it" do
     cached = "Cache(Descendants([Customers].[USA].[OR], [Customers].[City], SELF_AND_BEFORE))"
