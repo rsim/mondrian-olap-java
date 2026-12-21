@@ -66,6 +66,18 @@ describe "Member navigation" do
     assert_equal %w(OR Albany), member_names(first, sorted_first)
   end
 
+  # Filter sets the Gender member of its set, so only the position distinguishes the evaluations of the member argument.
+  it "should evaluate Descendants of a member which depends on a named set position in each iteration position" do
+    result = @olap.execute <<~MDX
+      WITH SET [S] AS '{[Gender].[F], [Gender].[M]}'
+      MEMBER [Measures].[Genders] AS
+        'Sum([S], Count(Descendants(Filter({[Gender].[All Gender]}, [S].CurrentOrdinal = 1).Item(0), [Gender].[Gender])))'
+      SELECT {[Measures].[Genders]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    assert_equal 2, result.values.first
+  end
+
   # Identical Cache() expressions share the cached list.
   it "should not change a shared Cache() list when a function sorts it" do
     cached = "Cache(Descendants([Customers].[USA].[OR], [Customers].[City], SELF_AND_BEFORE))"
