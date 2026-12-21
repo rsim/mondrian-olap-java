@@ -401,7 +401,8 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   does not look it up for each context member. A map keeps the columns of all
   base cubes, because the requests of measures of two base cubes alternate.
   A missing column is looked up again when `Schema.createDimension` has added
-  a dimension to the base cube.
+  a dimension to the base cube, which replaces the volatile dimensions array
+  of `CubeBase`.
 - **Property lookup** — `Property#lookup` with a case-sensitive match looks
   up names and synonyms in one map (names take precedence).
   `RolapMemberBase#getName` reads the name from the property map, and
