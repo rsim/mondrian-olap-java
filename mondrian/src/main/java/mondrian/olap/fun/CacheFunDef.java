@@ -93,10 +93,13 @@ public class CacheFunDef extends FunDefBase {
 
                 public TupleList evaluateList(Evaluator evaluator) {
                     final Object result = evaluate(evaluator);
-                    if (copy && result instanceof TupleList) {
-                        return ((TupleList) result).cloneList(-1);
+                    if (result instanceof TupleList) {
+                        return copy
+                            ? ((TupleList) result).cloneList(-1)
+                            : (TupleList) result;
                     }
-                    return super.evaluateList(evaluator);
+                    return TupleCollections.materialize(
+                        (TupleIterable) result, true);
                 }
 
                 public Calc[] getCalcs() {
