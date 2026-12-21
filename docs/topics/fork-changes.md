@@ -398,7 +398,8 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   compound predicates without creating an `AggregationKey`.
 - **Base cube key column** — `RolapCubeLevel#getBaseStarKeyColumn` keeps the
   column of the last base cube in one immutable holder, so a virtual cube
-  does not look it up for each context member.
+  does not look it up for each context member. A map keeps the columns of all
+  base cubes, because the requests of measures of two base cubes alternate.
 - **Property lookup** — `Property#lookup` with a case-sensitive match looks
   up names and synonyms in one map (names take precedence).
   `RolapMemberBase#getName` reads the name from the property map, and

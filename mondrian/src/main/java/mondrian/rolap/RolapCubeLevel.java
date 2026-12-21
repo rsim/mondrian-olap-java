@@ -15,6 +15,9 @@ import mondrian.olap.*;
 import mondrian.rolap.agg.*;
 import mondrian.spi.MemberFormatter;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 /**
  * RolapCubeLevel wraps a RolapLevel for a specific Cube.
  *
@@ -219,16 +222,23 @@ public class RolapCubeLevel extends RolapLevel {
         if (getCube().isVirtual() && baseCube != null) {
             // PATCH: Cell requests of a virtual cube call this method for
             // each context member. Reuse the column of the last base cube
-            // instead of the findBaseCubeLevel map lookup.
+            // instead of the findBaseCubeLevel map lookup. The requests of
+            // measures of two base cubes alternate, so the columns of all
+            // base cubes are kept in a map as well.
             final BaseCubeKeyColumn lastColumn = lastBaseCubeKeyColumn;
             if (lastColumn != null && lastColumn.baseCube == baseCube) {
                 return lastColumn.column;
             }
-            RolapCubeLevel lvl = baseCube.findBaseCubeLevel(this);
-            if (lvl != null) {
-                column = lvl.getStarKeyColumn();
+            BaseCubeKeyColumn baseCubeColumn =
+                baseCubeKeyColumns.get(baseCube);
+            if (baseCubeColumn == null) {
+                RolapCubeLevel lvl = baseCube.findBaseCubeLevel(this);
+                baseCubeColumn = new BaseCubeKeyColumn(
+                    baseCube, lvl == null ? null : lvl.getStarKeyColumn());
+                baseCubeKeyColumns.put(baseCube, baseCubeColumn);
             }
-            lastBaseCubeKeyColumn = new BaseCubeKeyColumn(baseCube, column);
+            lastBaseCubeKeyColumn = baseCubeColumn;
+            column = baseCubeColumn.column;
         } else {
             column = getStarKeyColumn();
         }
@@ -238,6 +248,9 @@ public class RolapCubeLevel extends RolapLevel {
     // PATCH: One immutable object, so that a concurrent reader never sees
     // the column of another base cube.
     private volatile BaseCubeKeyColumn lastBaseCubeKeyColumn;
+    // PATCH: The columns of all base cubes, see getBaseStarKeyColumn.
+    private final Map<RolapCube, BaseCubeKeyColumn> baseCubeKeyColumns =
+        new ConcurrentHashMap<RolapCube, BaseCubeKeyColumn>();
 
     // PATCH: A new class, see lastBaseCubeKeyColumn.
     private static final class BaseCubeKeyColumn {
