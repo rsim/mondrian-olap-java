@@ -440,7 +440,10 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   also read the position through the current member of a hierarchy or through
   `StrToMember`, which this check does not follow, so a query whose formulas,
   named sets or cube calculated members use the position of a named set does
-  not use the cache (`RolapEvaluatorRoot#isCalculatedMemberCacheUsable`). Only
+  not use the cache (`RolapEvaluatorRoot#isCalculatedMemberCacheUsable`).
+  The schema resolves a cube calculated member without the query, so the
+  query check reads the cube calculated members only when the cube has named
+  sets. Only
   a `RolapCalculatedMember` is cached: one identity map holds its compiled
   formula and cache descriptor, which replaces the lookup of the compiled
   formula by `CompiledExpKey`. A visual total can change its expression, so it
@@ -481,7 +484,10 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   dependency on all hierarchies which stands for the position. Such a set is
   compiled as a list, as the cached result, so that an aggregate such as
   `Sum` reads it as a list and processes the unrelated dimensions of a
-  virtual cube. An expression
+  virtual cube. A formula can also read the position through `StrToMember`,
+  which this check does not follow, so in a query which uses the position
+  of a named set each expression keeps the expression object as its key, as
+  upstream (`RolapEvaluator#getExpResultCacheKey`). An expression
   with a set alias (`{...} AS name`) keeps the expression object as its key,
   because the MDX text names an alias only by its name, and two formulas can
   define an alias with the same name for other sets.

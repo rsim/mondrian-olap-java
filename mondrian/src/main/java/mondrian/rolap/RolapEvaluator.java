@@ -1057,8 +1057,13 @@ public class RolapEvaluator implements Evaluator {
         members[i] = member;
       }
     }
+    // PATCH: In a query which uses the position of a named set, the expression identifies its results, as upstream.
+    // A formula can read the position through StrToMember, which the check of a shared key does not follow, so two
+    // identical expressions which are evaluated in different positions would share a result, see
+    // RolapEvaluatorRoot.isNamedSetPositionUsed.
+    final Object cacheKey = root.isNamedSetPositionUsed() ? descriptor.getExp() : descriptor.getCacheKey();
     // See MONDRIAN-2713
-    return new ExpResultCacheKey( descriptor.getCacheKey(), members, includeAggregationList ? aggregationLists : null );
+    return new ExpResultCacheKey( cacheKey, members, includeAggregationList ? aggregationLists : null );
   }
 
   // PATCH: Key of the expression result cache which computes its hash once. A list key computed the hash for the

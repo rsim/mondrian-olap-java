@@ -70,6 +70,21 @@ describe "Expression cache" do
     assert_equal 21, result.values.first
   end
 
+  # The check of the set expressions does not follow StrToMember, so the query check keeps a key for each expression.
+  # The set has the same member twice, so the context of the two evaluations differs only in the iteration position.
+  it "should evaluate identical set expressions which read the current ordinal through StrToMember separately" do
+    result = @olap.execute <<~MDX
+      WITH SET [Genders] AS '{[Gender].[F], [Gender].[F]}'
+      MEMBER [Measures].[Ordinal] AS '[Genders].CurrentOrdinal'
+      MEMBER [Measures].[Counts] AS 'Sum([Genders], IIf([Genders].CurrentOrdinal = 0,
+        Count(Filter({[Gender].[F]}, StrToMember("[Measures].[Ordinal]") = 0)),
+        10 * Count(Filter({[Gender].[F]}, StrToMember("[Measures].[Ordinal]") = 0))))'
+      SELECT {[Measures].[Counts]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    assert_equal 1, result.values.first
+  end
+
   # Filter sets the Gender member of its set, so only the position distinguishes the evaluations of its set argument.
   %w(CurrentOrdinal\ =\ 1 Current.Name\ =\ "M").each do |condition|
     it "should evaluate a filter with the named set #{condition[/\A\w+/]} in each iteration position" do

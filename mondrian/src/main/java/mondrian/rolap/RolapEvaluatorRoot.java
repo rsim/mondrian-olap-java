@@ -291,12 +291,17 @@ class RolapEvaluatorRoot {
     for ( Formula formula : query.getFormulas() ) {
       exps.add( formula.getExpression() );
     }
-    for ( NamedSet namedSet : cube.getNamedSets() ) {
+    final NamedSet[] cubeNamedSets = cube.getNamedSets();
+    for ( NamedSet namedSet : cubeNamedSets ) {
       exps.add( namedSet.getExp() );
     }
-    for ( Member member : cube.getSchemaReader( connection.getRole() ).getCalculatedMembers() ) {
-      if ( member.getExpression() != null ) {
-        exps.add( member.getExpression() );
+    // The schema resolves the formula of a cube calculated member without the query, so the formula can read only the
+    // position of a cube named set. A cube can have many calculated members, and every query runs this check.
+    if ( cubeNamedSets.length > 0 ) {
+      for ( Member member : cube.getSchemaReader( connection.getRole() ).getCalculatedMembers() ) {
+        if ( member.getExpression() != null ) {
+          exps.add( member.getExpression() );
+        }
       }
     }
     return CacheFunDef.usesNamedSetPosition( exps );
