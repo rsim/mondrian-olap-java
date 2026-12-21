@@ -123,6 +123,19 @@ describe "Expression cache" do
     end
   end
 
+  # The sort key orders F after M at the position 0 and before M at the position 1.
+  it "should rank with a sort key which uses the current ordinal of a named set in each iteration position" do
+    result = @olap.execute <<~MDX
+      WITH SET [S] AS '{[Gender].[F], [Gender].[M]}'
+      MEMBER [Measures].[Ranks] AS 'Sum([S], Rank([Gender].[F], [Gender].[Gender].Members,
+        IIf([S].CurrentOrdinal = 0, IIf([Gender].CurrentMember IS [Gender].[F], 2, 1),
+          IIf([Gender].CurrentMember IS [Gender].[F], 1, 2))))'
+      SELECT {[Measures].[Ranks]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    assert_equal 3, result.values.first
+  end
+
   it "should evaluate set aliases with the same name in two formulas separately" do
     result = @olap.execute <<~MDX
       WITH MEMBER [Measures].[Female] AS 'Count(Filter({[Gender].[F]} AS g, Sum([g], [Measures].[Unit Sales]) > 133000))'

@@ -58,8 +58,9 @@ public class RankFunDef extends FunDefBase {
     Calc sortedListCalc = new SortedListCalc( call, listCalc, keyCalc );
     final ExpCacheDescriptor cacheDescriptor = new ExpCacheDescriptor( call, sortedListCalc, compiler.getEvaluator() );
     // PATCH: Functions such as Filter remove the dependency which stands for the position of a named set, so a sort
-    // result which uses the position is not cached, see CacheFunDef.usesNamedSetPosition.
-    final boolean cacheResult = !CacheFunDef.usesNamedSetPosition( call );
+    // result whose set or key uses the position is not cached, see CacheFunDef.usesNamedSetPosition.
+    final boolean cacheResult =
+      !CacheFunDef.usesNamedSetPosition( call.getArg( 1 ) ) && !CacheFunDef.usesNamedSetPosition( call.getArg( 2 ) );
     if ( type0 instanceof TupleType ) {
       final TupleCalc tupleCalc = compiler.compileTuple( call.getArg( 0 ) );
       return new Rank3TupleCalc( call, tupleCalc, keyCalc, cacheDescriptor, cacheResult );

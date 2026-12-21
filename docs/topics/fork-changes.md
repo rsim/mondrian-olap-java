@@ -408,8 +408,8 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
 - **Dependency fixes** — `NamedSet.Current` and `NamedSet.CurrentOrdinal`
   depend on all hierarchies, because their result depends on the iteration
   position of the named set. `Rank` does not cache a set or a sort result
-  which uses the position of a named set, because `Filter` and similar
-  functions remove that dependency (see the shared `Cache()` results).
+  whose set or key uses the position of a named set, because `Filter` and
+  similar functions remove that dependency (see the shared `Cache()` results).
   `ParallelPeriod(<Level>)` depends on all hierarchies when the level's
   hierarchy is not known at compile time (e.g. `Levels("...")`), because it
   then reads the current member of that hierarchy. `PeriodsToDate(<Level>)`
