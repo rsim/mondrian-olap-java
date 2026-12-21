@@ -186,6 +186,7 @@ class RolapEvaluatorRoot {
   // calculated members use the position of a named set does not use the calculated member cache.
   private Boolean calculatedMemberCacheUsable;
 
+  // PATCH: A new method of the calculated member cache.
   private boolean isCalculatedMemberCacheUsable() {
     if ( calculatedMemberCacheUsable == null ) {
       calculatedMemberCacheUsable = calculatedMemberCacheEnabled && !usesNamedSetPosition();
@@ -193,6 +194,7 @@ class RolapEvaluatorRoot {
     return calculatedMemberCacheUsable;
   }
 
+  // PATCH: A new method of the calculated member cache.
   private boolean usesNamedSetPosition() {
     final List<Exp> exps = new ArrayList<Exp>();
     for ( Formula formula : query.getFormulas() ) {
