@@ -56,6 +56,17 @@ describe "Member navigation" do
     assert_equal [21, 1], [result.values.first, evaluations]
   end
 
+  # Only the Generate separator reads the Marital Status member, so Generate also depends on the separator.
+  it "should evaluate Descendants of a member which a Generate separator selects for each member" do
+    member = 'StrToMember(Generate({[Gender].[F], [Gender].[M]}, "", [Marital Status].CurrentMember.UniqueName))'
+    result = @olap.execute <<~MDX
+      WITH MEMBER [Measures].[First] AS 'Descendants(#{member}).Item(0).Name'
+      SELECT {[Measures].[First]} ON COLUMNS, [Marital Status].[Marital Status].Members ON ROWS
+      FROM [Sales]
+    MDX
+    assert_equal [%w(M), %w(S)], result.values
+  end
+
   # Hierarchize sorts the list of its set argument in place. Tail returns its input list unchanged, so Hierarchize gets
   # the list which Descendants returns. The other formula reads the same Descendants list from the cache.
   it "should not change the cached descendants when a function sorts them" do
