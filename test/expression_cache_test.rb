@@ -96,6 +96,17 @@ describe "Expression cache" do
     end
   end
 
+  # Rank caches the sorted Head set, and the set depends on the current ordinal of the iterated named set.
+  it "should rank in a set which depends on the current ordinal of a named set" do
+    result = @olap.execute <<~MDX
+      WITH SET [S] AS '{[Gender].[F], [Gender].[M]}'
+      MEMBER [Measures].[Ranks] AS 'Sum([S], Rank([Gender].CurrentMember, Head([S], [S].CurrentOrdinal + 1)))'
+      SELECT {[Measures].[Ranks]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    assert_equal 3, result.values.first
+  end
+
   it "should evaluate set aliases with the same name in two formulas separately" do
     result = @olap.execute <<~MDX
       WITH MEMBER [Measures].[Female] AS 'Count(Filter({[Gender].[F]} AS g, Sum([g], [Measures].[Unit Sales]) > 133000))'
