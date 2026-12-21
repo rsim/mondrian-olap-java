@@ -204,6 +204,7 @@ public class RankFunDef extends FunDefBase {
         // Evaluate the list (or retrieve from cache).
         // If there is an exception while calculating the
         // list, propagate it up.
+        // PATCH: See compileCall3.
         final TupleSortResult sortResult = (TupleSortResult) ( cacheResult
           ? evaluator.getCachedResult( cacheDescriptor ) : cacheDescriptor.getCalc().evaluate( evaluator ) );
         if ( debug ) {
@@ -284,6 +285,7 @@ public class RankFunDef extends FunDefBase {
         // Evaluate the list (or retrieve from cache).
         // If there was an exception while calculating the
         // list, propagate it up.
+        // PATCH: See compileCall3.
         final MemberSortResult sortResult = (MemberSortResult) ( cacheResult
           ? evaluator.getCachedResult( cacheDescriptor ) : cacheDescriptor.getCalc().evaluate( evaluator ) );
         if ( debug ) {
