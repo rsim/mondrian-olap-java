@@ -109,7 +109,8 @@ describe "Expression cache" do
 
   # Filter sets the Gender member of its set, so only the position distinguishes the evaluations of the Rank set.
   {
-    "Filter({[Gender].[F]}, [S].CurrentOrdinal = 1)" => "CurrentOrdinal in a filter"
+    "Filter({[Gender].[F]}, [S].CurrentOrdinal = 1)" => "CurrentOrdinal in a filter",
+    'Head({[Gender].[F]}, IIf([S].Current.Name = "M", 1, 0))' => "Current tuple"
   }.each do |set, description|
     it "should rank in a set with the named set #{description} in each iteration position" do
       result = @olap.execute <<~MDX
