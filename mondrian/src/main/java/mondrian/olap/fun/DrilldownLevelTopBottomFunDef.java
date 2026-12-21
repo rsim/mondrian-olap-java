@@ -167,8 +167,11 @@ class DrilldownLevelTopBottomFunDef extends FunDefBase {
         return new UnaryTupleList( result );
       }
 
+      // PATCH: The count and the level are evaluated before the iteration of the set, so they keep the dependencies on
+      // the hierarchies of the set.
       public boolean dependsOn( Hierarchy hierarchy ) {
-        return anyDependsButFirst( getCalcs(), hierarchy );
+        return anyDependsButFirst( getCalcs(), hierarchy ) || integerCalc.dependsOn( hierarchy )
+          || levelCalc != null && levelCalc.dependsOn( hierarchy );
       }
     };
   }

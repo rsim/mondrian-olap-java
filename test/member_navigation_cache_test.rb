@@ -83,6 +83,22 @@ describe "Member navigation" do
     assert_equal [%w(F F), %w(M M)], result.values
   end
 
+  # The percentage and the count are evaluated in the context of the row before the iteration of the set, so they
+  # depend on Gender, although the set sets Gender.
+  it "should evaluate Descendants of a member which a Percentile or DrilldownLevelTop with a row dependency selects" do
+    iif_female = "IIf([Gender].CurrentMember IS [Gender].[F]"
+    percentile = "Percentile({[Gender].[F], [Gender].[M]}, [Measures].[Unit Sales], #{iif_female}, 0, 100))"
+    drilldown = "Tail(DrilldownLevelTop({[Gender].[All Gender]}, #{iif_female}, 1, 2), , [Measures].[Unit Sales])).Item(0)"
+    result = @olap.execute <<~MDX
+      WITH MEMBER [Measures].[Percentile] AS 'Descendants(StrToMember(IIf(#{percentile} > 133000,
+        "[Gender].[M]", "[Gender].[F]")), [Gender].[Gender]).Item(0).Name'
+      MEMBER [Measures].[Drilldown] AS 'Descendants(#{drilldown}, [Gender].[Gender]).Item(0).Name'
+      SELECT {[Measures].[Percentile], [Measures].[Drilldown]} ON COLUMNS, [Gender].[Gender].Members ON ROWS
+      FROM [Sales]
+    MDX
+    assert_equal [%w(F M), %w(M F)], result.values
+  end
+
   # Hierarchize sorts the list of its set argument in place. Tail returns its input list unchanged, so Hierarchize gets
   # the list which Descendants returns. The other formula reads the same Descendants list from the cache.
   it "should not change the cached descendants when a function sorts them" do

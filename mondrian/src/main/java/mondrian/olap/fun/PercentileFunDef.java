@@ -68,8 +68,11 @@ class PercentileFunDef extends AbstractAggregateFunDef {
                 }
             }
 
+            // PATCH: The percentage is evaluated before the iteration of the
+            // set, so it keeps the dependencies on the hierarchies of the set.
             public boolean dependsOn(Hierarchy hierarchy) {
-                return anyDependsButFirst(getCalcs(), hierarchy);
+                return anyDependsButFirst(getCalcs(), hierarchy)
+                    || percentCalc.dependsOn(hierarchy);
             }
         };
     }
