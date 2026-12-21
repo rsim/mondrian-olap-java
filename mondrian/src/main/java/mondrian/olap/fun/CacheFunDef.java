@@ -73,8 +73,10 @@ public class CacheFunDef extends FunDefBase {
         // PATCH: Identical expressions share the cached list, so a caller
         // which reads it as a list gets a copy. A function such as Tail
         // returns its input list unchanged, and Hierarchize then sorts that
-        // list in place. A caller which only iterates the set, such as Count
-        // or Sum, gets the cached list itself. The list of a named set sets
+        // list in place. A caller which iterates the set, such as Count, gets
+        // the cached list itself. Sum, Avg and Aggregate read the set as a
+        // list, so they get a copy, which costs less than the evaluation of
+        // their value for each tuple. The list of a named set sets
         // the position of the named set while the caller iterates it, and a
         // copy would not. An expression which names a named set, such as
         // {[S]} or Tail([S]), can return that list, so its result is not

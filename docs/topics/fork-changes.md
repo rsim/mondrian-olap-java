@@ -466,8 +466,9 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   `Sum(Filter(...)) / Count(Filter(...))`. A caller which reads a cached list
   as a list gets a copy, because a function such as `Tail` returns its input
   list unchanged, and `Hierarchize` then sorts it in place. A caller which
-  only iterates the set, such as `Count` or `Sum`, gets the cached list
-  itself. The result of an expression which names a named set, such as `{[S]}`
+  iterates the set, such as `Count`, gets the cached list itself. `Sum`,
+  `Avg` and `Aggregate` read the set as a list, so they get a copy, which
+  costs less than the evaluation of their value for each tuple. The result of an expression which names a named set, such as `{[S]}`
   or `Tail([S], 10)`, is not copied: it can be the list of the named set,
   which sets the position of the named set while the caller iterates it, and a
   copy would not. Such a result keeps its own cache entry, so
