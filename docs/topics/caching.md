@@ -307,7 +307,10 @@ statement hygiene, not a cache flush, and shared segments survive it.
   (`RolapEvaluatorRoot#getCalculatedMemberEntry`). The expression result
   cache also holds the results of `Descendants` of a member (on by default,
   with `mondrian.expCache.enable`), and identical `Cache()` expressions share
-  their results (see [fork-changes.md](fork-changes.md)). All of these
+  their results (see [fork-changes.md](fork-changes.md)). A `Descendants`
+  call whose member depends on almost all hierarchies, for example
+  `StrToMember` of a calculated measure value, gets an entry for each cell,
+  and its list stays in memory until the query ends. All of these
   live and die with a single `RolapResult`; they are never shared and never
   need flushing.
 - **Last segment of the cell lookup** — each thread keeps a soft reference
