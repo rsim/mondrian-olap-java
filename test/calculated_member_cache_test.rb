@@ -178,6 +178,19 @@ describe "Calculated member cache" do
     assert_equal 1, result.values.first
   end
 
+  # The tuple sets the Gender context, so the formula of [Is M of All] does not depend on Gender.
+  it "should evaluate a named set current tuple through a tuple for each iteration position" do
+    result = @olap.execute <<~MDX
+      WITH SET [Genders] AS '{[Gender].[F], [Gender].[M]}'
+      MEMBER [Measures].[Is M] AS 'IIf([Genders].Current.Name = "M", 1, 0)'
+      MEMBER [Measures].[Is M of All] AS '([Measures].[Is M], [Gender].[All Genders]) + 0'
+      MEMBER [Measures].[M Count] AS 'Sum([Genders], [Measures].[Is M of All])'
+      SELECT {[Measures].[M Count]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    assert_equal 1, result.values.first
+  end
+
   it "should evaluate a named set current ordinal for each iteration position" do
     result = @olap.execute <<~MDX
       WITH SET [Genders] AS '{[Gender].[F], [Gender].[F], [Gender].[M]}'
