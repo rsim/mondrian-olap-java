@@ -65,4 +65,12 @@ describe "Member navigation" do
     assert_equal %w(Albany OR), member_names(sorted_first, first)
     assert_equal %w(OR Albany), member_names(first, sorted_first)
   end
+
+  # Identical Cache() expressions share the cached list.
+  it "should not change a shared Cache() list when a function sorts it" do
+    cached = "Cache(Descendants([Customers].[USA].[OR], [Customers].[City], SELF_AND_BEFORE))"
+    sorted_first = "Hierarchize(Tail(#{cached}, 100), POST).Item(0).Name"
+    first = "#{cached}.Item(0).Name"
+    assert_equal %w(Albany OR), member_names(sorted_first, first)
+  end
 end

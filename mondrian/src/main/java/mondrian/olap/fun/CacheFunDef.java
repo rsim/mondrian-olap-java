@@ -74,9 +74,19 @@ public class CacheFunDef extends FunDefBase {
         final ExpCacheDescriptor cacheDescriptor =
                 new ExpCacheDescriptor(exp, compiler, cacheKey(exp, compiler));
         if (call.getType() instanceof SetType) {
+            // PATCH: Identical expressions share the cached list, so each
+            // call returns a copy. A function such as Tail returns its input
+            // list unchanged, and Hierarchize then sorts that list in place.
+            // The list of a named set is not copied: it sets the position of
+            // the named set while the caller iterates it.
+            final boolean copy = !(exp instanceof NamedSetExpr);
             return new GenericIterCalc(call) {
                 public Object evaluate(Evaluator evaluator) {
-                    return evaluator.getCachedResult(cacheDescriptor);
+                    final Object result =
+                        evaluator.getCachedResult(cacheDescriptor);
+                    return copy && result instanceof TupleList
+                        ? ((TupleList) result).cloneList(-1)
+                        : result;
                 }
 
                 public Calc[] getCalcs() {

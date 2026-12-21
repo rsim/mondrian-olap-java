@@ -453,7 +453,11 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   member can redefine a cube calculated member with the same name, and members
   with the same name under one parent have the same unique name. Identical
   expressions share the cached result, for example the set of
-  `Sum(Filter(...)) / Count(Filter(...))`. `Cache()` does not cache an
+  `Sum(Filter(...)) / Count(Filter(...))`. Each call returns a copy of a cached
+  list, because a function such as `Tail` returns its input list unchanged,
+  and `Hierarchize` then sorts it in place. The list of a named set is not
+  copied, because it sets the position of the named set while the caller
+  iterates it. `Cache()` does not cache an
   expression with the `CurrentOrdinal` or the `Current` tuple of a named set,
   also in the formula of a calculated member which it names. Such an
   expression has another value in each iteration position, which the cache
