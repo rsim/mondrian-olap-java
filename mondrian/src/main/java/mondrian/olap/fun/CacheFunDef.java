@@ -77,9 +77,11 @@ public class CacheFunDef extends FunDefBase {
             // PATCH: Identical expressions share the cached list, so each
             // call returns a copy. A function such as Tail returns its input
             // list unchanged, and Hierarchize then sorts that list in place.
-            // The list of a named set is not copied: it sets the position of
-            // the named set while the caller iterates it.
-            final boolean copy = !(exp instanceof NamedSetExpr);
+            // The list of a named set sets the position of the named set
+            // while the caller iterates it, and a copy would not. An
+            // expression which names a named set, such as {[S]} or Tail([S]),
+            // can return that list, so its result is not copied.
+            final boolean copy = !namesNamedSet(exp);
             return new GenericIterCalc(call) {
                 public Object evaluate(Evaluator evaluator) {
                     final Object result =
@@ -155,6 +157,16 @@ public class CacheFunDef extends FunDefBase {
     // PATCH: A new method of the Cache() key.
     public static boolean usesNamedSetPositionOrSetAlias(Exp exp) {
         return new NamedSetStateFinder(exp, true).found;
+    }
+
+    // PATCH: A new method of the Cache() copy.
+    private static boolean namesNamedSet(Exp exp) {
+        for (Object namedObject : new NamedSetStateFinder(exp, false).namedObjects) {
+            if (namedObject instanceof NamedSet) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // The finder follows the formulas of the calculated members and the

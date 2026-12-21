@@ -83,6 +83,19 @@ describe "Expression cache" do
     end
   end
 
+  # The list of a named set sets its position while the aggregate iterates it. {[S]} and Tail([S], 10) return that list.
+  ["{[S]}", "Tail([S], 10)"].each do |set|
+    it "should iterate the named set positions of #{set} in an aggregate" do
+      result = @olap.execute <<~MDX
+        WITH SET [S] AS '{[Gender].[F], [Gender].[M]}'
+        MEMBER [Measures].[Ordinals] AS 'Sum(#{set}, [S].CurrentOrdinal)'
+        SELECT {[Measures].[Ordinals]} ON COLUMNS
+        FROM [Sales]
+      MDX
+      assert_equal 1, result.values.first
+    end
+  end
+
   it "should evaluate set aliases with the same name in two formulas separately" do
     result = @olap.execute <<~MDX
       WITH MEMBER [Measures].[Female] AS 'Count(Filter({[Gender].[F]} AS g, Sum([g], [Measures].[Unit Sales]) > 133000))'
