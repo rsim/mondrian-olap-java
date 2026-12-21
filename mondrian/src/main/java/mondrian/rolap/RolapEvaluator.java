@@ -807,7 +807,7 @@ public class RolapEvaluator implements Evaluator {
       // In non-empty mode the cache key has the current members of all hierarchies, so a value would be reused only for
       // the same tuple. TopCount, for example, evaluates its sort expression in non-empty mode for each tuple.
       if ( entry.cacheDescriptor != null && !nonEmpty ) {
-        o = getCachedResult( entry.cacheDescriptor, maxSolveMember );
+        o = getCachedResult( entry.cacheDescriptor, maxSolveMember, entry.cacheReuse );
       } else {
         o = evaluateCalculation( maxSolveMember, entry.calc );
       }
@@ -1135,19 +1135,24 @@ public class RolapEvaluator implements Evaluator {
   }
 
   public final Object getCachedResult( ExpCacheDescriptor cacheDescriptor ) {
-    // PATCH: Delegates to the method which also evaluates a calculation.
-    return getCachedResult( cacheDescriptor, null );
+    // PATCH: Delegates to the method which also evaluates a calculation and checks the reuse of the results.
+    return getCachedResult( cacheDescriptor, null, root.getCacheReuse( cacheDescriptor ) );
   }
 
   // PATCH: With a calculation, evaluates the expression in the context which the calculation sets. The cache key is
   // computed from the context before the calculation sets it, so that a cache hit does not change the context. The
   // calculation sets the context only of its own hierarchy, to a fixed member, so the key still identifies the
-  // context of the evaluation.
-  private Object getCachedResult( ExpCacheDescriptor cacheDescriptor, RolapCalculation calculation ) {
+  // context of the evaluation. With the reuse counts, a result is stored only while the results are reused, see
+  // RolapEvaluatorRoot.CacheReuse.
+  private Object getCachedResult( ExpCacheDescriptor cacheDescriptor, RolapCalculation calculation,
+      RolapEvaluatorRoot.CacheReuse cacheReuse ) {
     // Look up a cached result, and if not present, compute one and add to
     // cache. Use a dummy value to represent nulls.
     final Object key = getExpResultCacheKey( cacheDescriptor );
     Object result = root.getCacheResult( key );
+    if ( result != null && cacheReuse != null ) {
+      cacheReuse.countHit( result );
+    }
     if ( result == null ) {
       boolean aggCacheDirty = cellReader.isDirty();
       int aggregateCacheMissCountBefore = cellReader.getMissCount();
@@ -1171,7 +1176,12 @@ public class RolapEvaluator implements Evaluator {
         // evaluation uses missing aggregates.
         isValidResult = false;
       }
-      root.putCacheResult( key, result == null ? nullResult : result, isValidResult );
+      if ( cacheReuse == null || cacheReuse.isStoring() ) {
+        root.putCacheResult( key, result == null ? nullResult : result, isValidResult );
+        if ( cacheReuse != null ) {
+          cacheReuse.countStored( result );
+        }
+      }
     } else if ( result == nullResult ) {
       result = null;
     }

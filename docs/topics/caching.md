@@ -309,8 +309,10 @@ statement hygiene, not a cache flush, and shared segments survive it.
   with `mondrian.expCache.enable`), and identical `Cache()` expressions share
   their results (see [fork-changes.md](fork-changes.md)). A `Descendants`
   call whose member depends on almost all hierarchies, for example
-  `StrToMember` of a calculated measure value, gets an entry for each cell,
-  and its list stays in memory until the query ends. All of these
+  `StrToMember` of a calculated measure value, gets an entry for each cell.
+  The calculated measures and `Descendants` stop storing new values when
+  few of their stored values are reused
+  (`mondrian.expCache.reuseCheck.minStoredValues`). All of these
   live and die with a single `RolapResult`; they are never shared and never
   need flushing.
 - **Last segment of the cell lookup** — each thread keeps a soft reference
@@ -334,6 +336,7 @@ Engine-wide properties (`MondrianProperties`, settable in
 | `SegmentCacheManagerNumberCacheThreads` | `mondrian.rolap.maxCacheThreads` | `100` | Size of the `cacheExecutor` pool for external-cache I/O. |
 | `EnableRolapCubeMemberCache` | `mondrian.rolap.EnableRolapCubeMemberCache` | `true` | Must be set to `false` before member edit commands (`CacheControl#execute`) are allowed. |
 | `EnableCalculatedMemberCache` (fork PATCH) | `mondrian.expCache.calculatedMembers.enable` | `false` | Caches calculated measure values within a query when the formula does not depend on all hierarchies. Used only when `mondrian.expCache.enable` is true. |
+| `ExpCacheReuseCheckMinStoredValues` (fork PATCH) | `mondrian.expCache.reuseCheck.minStoredValues` | `100000` | After a calculated measure or a `Descendants` call has stored this many values within a query, and its hits are fewer than a tenth of its stored values, the expression cache stops storing its new values. A member of a list counts as a value. 0 turns the check off. |
 
 Per-connection properties (connect string, `RolapConnectionProperties`):
 

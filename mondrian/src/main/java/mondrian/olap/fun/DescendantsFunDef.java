@@ -133,8 +133,9 @@ class DescendantsFunDef extends FunDefBase {
       return listCalc;
     }
     final Evaluator compilerEvaluator = compiler.getEvaluator();
+    // A member argument which depends on many hierarchies gets a list for each cell, see the reuse check.
     final ExpCacheDescriptor descriptor =
-      new ExpCacheDescriptor( call, listCalc, compilerEvaluator, CacheFunDef.cacheKey( call, compiler ) );
+      new ExpCacheDescriptor( call, listCalc, compilerEvaluator, CacheFunDef.cacheKey( call, compiler ), true );
     // A result which depends on all hierarchies is reused only in the same context.
     if ( descriptor.getDependentHierarchyOrdinals().length == compilerEvaluator.getMembers().length ) {
       return listCalc;

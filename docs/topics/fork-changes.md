@@ -486,6 +486,20 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   reads the descendants once for each issue member, not for each cell. Each
   call returns a copy of the cached list, because a function such as `Tail`
   returns its input list unchanged, and `Hierarchize` then sorts it in place.
+- **Expression cache reuse check** — the calculated member cache and the
+  cached `Descendants` count their stored values and cache hits within a
+  query (`RolapEvaluatorRoot.CacheReuse`, `ExpCacheDescriptor#isReuseChecked`).
+  After a calculated measure or a `Descendants` call has stored
+  `mondrian.expCache.reuseCheck.minStoredValues` values (default 100000,
+  0 turns the check off), and its hits are fewer than a tenth of its stored
+  values, the cache stops storing its new values for the rest of the query.
+  A formula whose key depends on several large hierarchies can otherwise
+  store one value for each evaluation. A member of a list counts as a value.
+  The check starts only after many stored values, because a query can
+  evaluate a formula for all members of a hierarchy before it reuses any
+  value, for example in its first column. The stored values stay in the
+  cache. An expression without the check, such as `Cache()`, stores all
+  results, as upstream.
 - **Previous and next member** — `SmartMemberReader.SiblingIterator` reads
   the siblings of the parent member only when the iteration passes the first
   or the last sibling, and finds the member by identity before `equals`.

@@ -144,12 +144,85 @@ class RolapEvaluatorRoot {
   static final class CalculatedMemberEntry {
     final Calc calc;
     final ExpCacheDescriptor cacheDescriptor;
+    final CacheReuse cacheReuse;
 
-    private CalculatedMemberEntry( Calc calc, ExpCacheDescriptor cacheDescriptor ) {
+    private CalculatedMemberEntry( Calc calc, ExpCacheDescriptor cacheDescriptor, CacheReuse cacheReuse ) {
       this.calc = calc;
       this.cacheDescriptor = cacheDescriptor;
+      this.cacheReuse = cacheReuse;
     }
   }
+
+  /**
+   * Counts the stored values and the cache hits of one cached expression within a query, and stops storing its new
+   * values when few of them are reused. A member of a stored list counts as a value, because a long list takes the
+   * memory of many values.
+   *
+   * <p>
+   * A query can evaluate a formula for all members of a large hierarchy before it reuses any value, for example in its
+   * first column. The check therefore starts only after many stored values. The values which are already stored stay in
+   * the cache, so the later evaluations still reuse them.
+   */
+  // PATCH: A new class of the expression cache reuse check.
+  static final class CacheReuse {
+    // Fewer hits than a tenth of the stored values save less time than the stored values cost memory.
+    private static final int MAX_STORED_VALUES_PER_HIT = 10;
+
+    private final int minStoredValueCount;
+    private long storedValueCount;
+    private long hitValueCount;
+    private boolean storing = true;
+
+    private CacheReuse( int minStoredValueCount ) {
+      this.minStoredValueCount = minStoredValueCount;
+    }
+
+    boolean isStoring() {
+      return storing;
+    }
+
+    void countHit( Object value ) {
+      hitValueCount += valueCount( value );
+    }
+
+    void countStored( Object value ) {
+      storedValueCount += valueCount( value );
+      if ( storedValueCount >= minStoredValueCount && hitValueCount * MAX_STORED_VALUES_PER_HIT < storedValueCount ) {
+        storing = false;
+      }
+    }
+
+    private static int valueCount( Object value ) {
+      return value instanceof TupleList ? Math.max( ( (TupleList) value ).size(), 1 ) : 1;
+    }
+  }
+
+  // PATCH: The minimum stored value count of the reuse check, 0 when there is no check, see CacheReuse.
+  private final int reuseCheckMinStoredValueCount =
+      MondrianProperties.instance().ExpCacheReuseCheckMinStoredValues.get();
+  private final Map<ExpCacheDescriptor, CacheReuse> cacheReuses = new IdentityHashMap<ExpCacheDescriptor, CacheReuse>();
+
+  /**
+   * Returns the reuse counts of an expression whose descriptor checks the reuse of its results, or null when it is not
+   * checked.
+   *
+   * @param cacheDescriptor
+   *          Expression cache descriptor
+   * @return Reuse counts, or null
+   */
+  // PATCH: A new method of the expression cache reuse check.
+  final CacheReuse getCacheReuse( ExpCacheDescriptor cacheDescriptor ) {
+    if ( reuseCheckMinStoredValueCount <= 0 || !cacheDescriptor.isReuseChecked() ) {
+      return null;
+    }
+    CacheReuse cacheReuse = cacheReuses.get( cacheDescriptor );
+    if ( cacheReuse == null ) {
+      cacheReuse = new CacheReuse( reuseCheckMinStoredValueCount );
+      cacheReuses.put( cacheDescriptor, cacheReuse );
+    }
+    return cacheReuse;
+  }
+
 
   /**
    * Returns the compiled formula of a calculated member and the cache descriptor of its values. One identity map
@@ -175,7 +248,9 @@ class RolapEvaluatorRoot {
       final Calc calc = calculatedMember.getCompiledExpression( this );
       final ExpCacheDescriptor cacheDescriptor =
           isCalculatedMemberCacheUsable() ? createCalculatedMemberCacheDescriptor( calculatedMember, calc, evaluator ) : null;
-      entry = new CalculatedMemberEntry( calc, cacheDescriptor );
+      final CacheReuse cacheReuse =
+          cacheDescriptor != null && reuseCheckMinStoredValueCount > 0 ? new CacheReuse( reuseCheckMinStoredValueCount ) : null;
+      entry = new CalculatedMemberEntry( calc, cacheDescriptor, cacheReuse );
       calculatedMemberEntries.put( calculatedMember, entry );
     }
     return entry;

@@ -793,6 +793,26 @@ or <code>Current</code>) does not use the cache. The default is false.
         <Type>boolean</Type>
         <Default>false</Default>
     </PropertyDefinition>
+    <!-- PATCH: Add ExpCacheReuseCheckMinStoredValues property -->
+    <PropertyDefinition>
+        <Name>ExpCacheReuseCheckMinStoredValues</Name>
+        <Path>mondrian.expCache.reuseCheck.minStoredValues</Path>
+        <Category>Caching</Category>
+        <Description>
+Integer property that limits the memory of the expression cache for the
+values of calculated measures (see
+<code>mondrian.expCache.calculatedMembers.enable</code>) and for the results of
+<code>Descendants</code> of a member. After a calculated measure or a
+<code>Descendants</code> call has stored this many values within a query,
+and its cache hits are fewer than a tenth of its stored values, the cache
+stops storing its new values for the rest of the query. The stored values
+stay in the cache. A member of a stored or returned list counts as a value.
+0 turns the check off.
+The default is 100000.
+        </Description>
+        <Type>int</Type>
+        <Default>100000</Default>
+    </PropertyDefinition>
     <PropertyDefinition>
         <Name>TestExpDependencies</Name>
         <Path>mondrian.test.ExpDependencies</Path>

@@ -14,6 +14,12 @@ describe "Calculated member cache" do
     declared_member_set_class = declared_member_udf_class_name(
       'DeclaredMemberSet', Java::mondrian.olap.type.SetType.new(Java::mondrian.olap.type.MemberType::Unknown)
     ) { |member| java.util.ArrayList.new([member]) }
+    @counted_members = counted_members = []
+    member_type = Java::mondrian.olap.type.MemberType::Unknown
+    counted_member_class = declared_member_udf_class_name('CountedMember', member_type) do |member|
+      counted_members << member
+      member
+    end
     schema = define_schema do
       cube 'Sales' do
         table 'sales_fact_1997'
@@ -44,14 +50,17 @@ describe "Calculated member cache" do
       # Mondrian adds the dependencies of the arguments to the dependencies which the function declares.
       user_defined_function 'DeclaredMemberName', class_name: declared_member_name_class
       user_defined_function 'DeclaredMemberSet', class_name: declared_member_set_class
+      user_defined_function 'CountedMember', class_name: counted_member_class
     end
     @olap = Mondrian::OLAP::Connection.create(CONNECTION_PARAMS.except(:catalog).merge(schema: schema))
     @properties = Java::mondrian.olap.MondrianProperties.instance
     @cache_enabled_before = @properties.EnableCalculatedMemberCache.get
+    @reuse_check_before = @properties.ExpCacheReuseCheckMinStoredValues.get
   end
 
   after(:all) do
     @properties.EnableCalculatedMemberCache.set(@cache_enabled_before)
+    @properties.ExpCacheReuseCheckMinStoredValues.set(@reuse_check_before)
     @olap.close
   end
 
@@ -225,6 +234,59 @@ describe "Calculated member cache" do
     MDX
     # The ordinals are 0, 1 and 2, the first two in the same Gender context.
     assert_equal 3, result.values.first
+  end
+
+  describe "with the reuse check" do
+    before(:all) do
+      @reuse_olap = Mondrian::OLAP::Connection.create(CONNECTION_PARAMS)
+    end
+
+    after(:all) do
+      @reuse_olap.close
+    end
+
+    after do
+      @properties.ExpCacheReuseCheckMinStoredValues.set(@reuse_check_before)
+    end
+
+    # Returns the state names of the rows and the number of formula evaluations. The formula does not depend on
+    # the quarter, so a state name is evaluated once when the cache stores it.
+    def state_name_evaluations(rows)
+      result = @reuse_olap.execute(<<~MDX, profiling: true)
+        WITH MEMBER [Measures].[m] AS '[Customers].CurrentMember.Name'
+        SELECT {[Measures].[m]} ON COLUMNS, #{rows} ON ROWS
+        FROM [Sales]
+      MDX
+      [result.values.flatten, result.profiling_timing_string[/\[Measures\]\.\[m\] invoked (\d+) times/, 1].to_i]
+    end
+
+    let(:states) { "{[Customers].[USA].[CA], [Customers].[USA].[OR], [Customers].[USA].[WA]}" }
+    let(:quarters) { "{[Time].[1997].[Q1], [Time].[1997].[Q2]}" }
+
+    # The first quarter stores two state names without reuse, so the third state name is not stored.
+    it "should stop storing the values of a formula after the minimum stored values without reuse" do
+      @properties.ExpCacheReuseCheckMinStoredValues.set(2)
+      assert_equal [%w(CA OR WA CA OR WA), 4], state_name_evaluations("Crossjoin(#{quarters}, #{states})")
+    end
+
+    # Each state name is reused in the second quarter before the next state name is stored.
+    it "should keep storing the values of a formula which are reused" do
+      @properties.ExpCacheReuseCheckMinStoredValues.set(2)
+      assert_equal [%w(CA CA OR OR WA WA), 3], state_name_evaluations("Crossjoin(#{states}, #{quarters})")
+    end
+
+    # The descendants of the All member are two marital statuses, which count as two stored values. The member
+    # argument is evaluated only when the descendants are not in the cache. Item is not an aggregate function, which
+    # would cache its set argument with Cache().
+    it "should count the members of a stored Descendants list as values" do
+      @properties.EnableCalculatedMemberCache.set(false)
+      @properties.ExpCacheReuseCheckMinStoredValues.set(2)
+      @counted_members.clear
+      values, _evaluations = gender_by_marital_status_values(
+        "Descendants(CountedMember([Marital Status].CurrentMember).Parent, [Marital Status].[Marital Status]).Item(1).Name"
+      )
+      assert_equal [[%w(S S), %w(S S)], 3], [values, @counted_members.size]
+    end
   end
 
   # The formula sets the Marital Status member, so the cache reuses its value for all Marital Status members.

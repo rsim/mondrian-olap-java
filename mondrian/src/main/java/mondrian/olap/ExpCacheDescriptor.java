@@ -30,6 +30,8 @@ public class ExpCacheDescriptor {
     private final Calc calc;
     // PATCH: Identifies the results of the expression in the cache key, see getCacheKey.
     private final Object cacheKey;
+    // PATCH: Whether the cache stops storing results which are rarely reused, see isReuseChecked.
+    private final boolean reuseChecked;
 
     /**
      * Creates a descriptor with a given compiled expression.
@@ -56,9 +58,29 @@ public class ExpCacheDescriptor {
     public ExpCacheDescriptor(
         Exp exp, Calc calc, Evaluator evaluator, Object cacheKey)
     {
+        this(exp, calc, evaluator, cacheKey, false);
+    }
+
+    /**
+     * Creates a descriptor whose results are identified by a given key, and
+     * whose results the cache stops storing when they are rarely reused.
+     *
+     * @param exp Expression
+     * @param calc Compiled expression
+     * @param evaluator Evaluator
+     * @param cacheKey Key of the results, see {@link #getCacheKey()}
+     * @param reuseChecked Whether the cache stops storing the results when
+     *   they are rarely reused, see {@link #isReuseChecked()}
+     */
+    // PATCH: A constructor with the key of the results and the reuse check.
+    public ExpCacheDescriptor(
+        Exp exp, Calc calc, Evaluator evaluator, Object cacheKey,
+        boolean reuseChecked)
+    {
         this.calc = calc;
         this.exp = exp;
         this.cacheKey = cacheKey;
+        this.reuseChecked = reuseChecked;
         computeDepends(calc, evaluator);
     }
 
@@ -94,6 +116,7 @@ public class ExpCacheDescriptor {
     public ExpCacheDescriptor(Exp exp, ExpCompiler compiler, Object cacheKey) {
         this.exp = exp;
         this.cacheKey = cacheKey;
+        this.reuseChecked = false;
 
         // Compile expression.
         Calc calc = compiler.compile(exp);
@@ -133,6 +156,16 @@ public class ExpCacheDescriptor {
     // PATCH: The key of the results, see the constructors with a cache key.
     public Object getCacheKey() {
         return cacheKey;
+    }
+
+    /**
+     * Returns whether the expression cache stops storing new results of the
+     * expression within a query when few of its stored results are reused,
+     * see the property mondrian.expCache.reuseCheck.minStoredValues.
+     */
+    // PATCH: A new method of the expression cache reuse check.
+    public boolean isReuseChecked() {
+        return reuseChecked;
     }
 
     public Calc getCalc() {
