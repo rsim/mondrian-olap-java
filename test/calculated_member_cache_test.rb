@@ -191,6 +191,19 @@ describe "Calculated member cache" do
     assert_equal 1, result.values.first
   end
 
+  # The check of each formula does not follow StrToMember, so the query check turns off the cache.
+  it "should evaluate a named set current ordinal through StrToMember for each iteration position" do
+    result = @olap.execute <<~MDX
+      WITH SET [Genders] AS '{[Gender].[F], [Gender].[M]}'
+      MEMBER [Measures].[Ordinal] AS '[Genders].CurrentOrdinal'
+      MEMBER [Measures].[Ordinal of All] AS '(StrToMember("[Measures].[Ordinal]"), [Gender].[All Genders]) + 0'
+      MEMBER [Measures].[Ordinals] AS 'Sum([Genders], [Measures].[Ordinal of All])'
+      SELECT {[Measures].[Ordinals]} ON COLUMNS
+      FROM [Sales]
+    MDX
+    assert_equal 1, result.values.first
+  end
+
   it "should evaluate a named set current ordinal for each iteration position" do
     result = @olap.execute <<~MDX
       WITH SET [Genders] AS '{[Gender].[F], [Gender].[F], [Gender].[M]}'

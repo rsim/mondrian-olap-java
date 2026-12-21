@@ -434,13 +434,15 @@ The `// PATCH:` changes are in **`FormatterFactory`**:
   calculated members which it names, is not cached: a tuple in the formula can
   remove the hierarchies which carry that dependency. The cache is not used in
   non-empty mode, where the key has the current members of all hierarchies,
-  for example while `TopCount` evaluates its sort expression. The check does
-  not find a position which the formula reads only through the current member
-  of a hierarchy, for example a calculated member of another dimension which
-  uses `CurrentOrdinal`. Only a `RolapCalculatedMember` is cached: one
-  identity map holds its compiled formula and cache descriptor, which replaces
-  the lookup of the compiled formula by `CompiledExpKey`. A visual total can
-  change its expression, so it is not in this map.
+  for example while `TopCount` evaluates its sort expression. A formula can
+  also read the position through the current member of a hierarchy or through
+  `StrToMember`, which this check does not follow, so a query whose formulas,
+  named sets or cube calculated members use the position of a named set does
+  not use the cache (`RolapEvaluatorRoot#isCalculatedMemberCacheUsable`). Only
+  a `RolapCalculatedMember` is cached: one identity map holds its compiled
+  formula and cache descriptor, which replaces the lookup of the compiled
+  formula by `CompiledExpKey`. A visual total can change its expression, so it
+  is not in this map.
 - **Expression result cache key** — `RolapEvaluator#getExpResultCacheKey`
   returns an `ExpResultCacheKey`, which computes its hash once instead of
   for each map lookup and the put, and `RolapEvaluatorRoot#getCacheResult`

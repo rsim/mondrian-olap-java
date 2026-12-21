@@ -786,10 +786,9 @@ depend on the current member of all hierarchies. For example, a formula
 for each customer, not once for each customer and month. The cache uses the
 same dependency analysis as the expression cache, and it is used only when
 <code>mondrian.expCache.enable</code> is true. Calculated members of other
-dimensions are evaluated for each cell. The cache does not see the position of
-a named set iteration which a formula reads only through the current member of
-a hierarchy, for example through a calculated member of another dimension which
-uses <code>CurrentOrdinal</code>. The default is false.
+dimensions are evaluated for each cell. A query whose formulas, named sets or cube
+calculated members use the position of a named set (<code>CurrentOrdinal</code>
+or <code>Current</code>) does not use the cache. The default is false.
         </Description>
         <Type>boolean</Type>
         <Default>false</Default>

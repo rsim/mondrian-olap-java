@@ -174,11 +174,42 @@ class RolapEvaluatorRoot {
     if ( entry == null ) {
       final Calc calc = calculatedMember.getCompiledExpression( this );
       final ExpCacheDescriptor cacheDescriptor =
-          calculatedMemberCacheEnabled ? createCalculatedMemberCacheDescriptor( calculatedMember, calc, evaluator ) : null;
+          isCalculatedMemberCacheUsable() ? createCalculatedMemberCacheDescriptor( calculatedMember, calc, evaluator ) : null;
       entry = new CalculatedMemberEntry( calc, cacheDescriptor );
       calculatedMemberEntries.put( calculatedMember, entry );
     }
     return entry;
+  }
+
+  // PATCH: A formula can read the position of a named set through the current member of a hierarchy or through
+  // StrToMember, which the check of each formula does not follow. A query whose formulas, named sets or cube
+  // calculated members use the position of a named set does not use the calculated member cache.
+  private Boolean calculatedMemberCacheUsable;
+
+  private boolean isCalculatedMemberCacheUsable() {
+    if ( calculatedMemberCacheUsable == null ) {
+      calculatedMemberCacheUsable = calculatedMemberCacheEnabled && !usesNamedSetPosition();
+    }
+    return calculatedMemberCacheUsable;
+  }
+
+  private boolean usesNamedSetPosition() {
+    for ( Formula formula : query.getFormulas() ) {
+      if ( CacheFunDef.usesNamedSetPosition( formula.getExpression() ) ) {
+        return true;
+      }
+    }
+    for ( NamedSet namedSet : cube.getNamedSets() ) {
+      if ( CacheFunDef.usesNamedSetPosition( namedSet.getExp() ) ) {
+        return true;
+      }
+    }
+    for ( Member member : cube.getSchemaReader( connection.getRole() ).getCalculatedMembers() ) {
+      if ( member.getExpression() != null && CacheFunDef.usesNamedSetPosition( member.getExpression() ) ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // PATCH: A new method of the calculated member cache.
