@@ -155,9 +155,10 @@ instead of `DOUBLE`, so 64-bit keys and measures don't lose precision.
 
 **`ClickHouseDialect`** — **(fork PATCH: added entirely in this fork)** dialect
 for ClickHouse (`DatabaseProduct.CLICKHOUSE`): MySQL-style backslash-aware
-string-literal quoting (`ClickHouseDialect#quoteStringLiteral`) and
-multi-value `IN` support, registered in the services file like any other
-dialect.
+string-literal quoting (`ClickHouseDialect#quoteStringLiteral`),
+multi-value `IN` support, and `union distinct` as the union operator
+(`ClickHouseDialect#getUnionDistinctOperator`), registered in the services
+file like any other dialect.
 
 **PATCHed dialects — `OracleDialect`, `PostgreSqlDialect`,
 `MicrosoftSqlServerDialect`, `MariaDBDialect`** — bundled dialects carrying

@@ -103,9 +103,15 @@ reading tuples for a virtual cube. The fork changes
   `sqlForEmptyTuple`.
 - Constraints are applied *before* the level columns are added
   (`SqlTupleReader#generateSelectForLevels`, "apply constraints first so that
-  level tables are added last"), except for
-  `RolapNativeTopCount.TopCountConstraint`, whose `SUM(...)` select-list
-  expression must come after the level columns.
+  level tables are added last"), with two exceptions:
+  - `RolapNativeTopCount.TopCountConstraint`, whose `SUM(...)` select-list
+    expression must come after the level columns.
+  - `RolapNativeFilter.FilterConstraint` on a dialect with
+    `requiresHavingAlias` (such as MySQL), whose HAVING clause refers to the
+    alias of a level column, which must exist first.
+
+  The SELECT skip for a sub-cube is part of the early constraint step, so it
+  does not apply to these two constraints. They keep the upstream behavior.
 - `SqlContextConstraint` adds the cube's default measure to the base-cube
   list when the selected calculated measures contain no stored measure, so a
   base cube can still be chosen.
@@ -143,10 +149,11 @@ instances:
 | `OracleDialect`, `PostgreSqlDialect` | `supportsMultiValueInExpr` returns true (both support multi-column/row-expression `IN` predicates), enabling multi-column IN lists instead of OR chains |
 | `MicrosoftSqlServerDialect` | MONDRIAN-990: `quoteStringLiteral` prepends `N` to string literals so non-ASCII characters survive |
 | `MariaDBDialect` | `deduceSupportsSelectNotInGroupBy` returns false (MariaDB ColumnStore rejects selecting columns absent from GROUP BY) |
+| `Dialect`, `ClickHouseDialect` | new default method `Dialect#getUnionDistinctOperator` returns `union`; `ClickHouseDialect` returns `union distinct`, because ClickHouse rejects a plain `UNION` unless `union_default_mode` is set. `SqlTupleReader` uses it to join the member queries of the base cubes of a virtual cube |
 
 `ClickHouseDialect` itself carries no `PATCH:` markers; only the
-ClickHouse-motivated changes listed elsewhere in this document are fork
-deltas.
+`getUnionDistinctOperator` override and the ClickHouse-motivated changes
+listed elsewhere in this document are fork deltas.
 
 ### 1.7 MDX function library (`mondrian.olap.fun`)
 
@@ -260,6 +267,12 @@ deltas.
   `OutOfMemoryError`.
 - **`MatchesUdf`** — returns false instead of throwing when an argument is
   null, and stringifies a non-String first argument.
+- **`CrossJoinFunDef#nonEmptyList`** — skips the null measure, to which an
+  invalid measure resolves when `IgnoreInvalidMembersDuringQuery` is true,
+  both among the measures of the query and in the expressions of its
+  calculated measures (`MeasureVisitor#process`). As the current measure it
+  made an `Aggregate` in a partial rollup fail. When only null measures are
+  collected, the current measure is evaluated, as in the native cross join.
 - **`NonEmptyCrossJoinFunDef`** — wrapped in `QueryTiming` start/end marks
   (see profiling below).
 

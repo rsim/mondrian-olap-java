@@ -585,6 +585,25 @@ public interface Dialect {
      */
     boolean requiresUnionOrderByOrdinal();
 
+    // PATCH: Let a dialect choose the operator of a duplicate-removing union.
+    /**
+     * Returns the SQL operator that combines two SELECT statements and
+     * removes duplicate rows, for example the member queries of the base
+     * cubes of a virtual cube.
+     *
+     * <p>The default is {@code union}. ClickHouse rejects a plain UNION
+     * unless its {@code union_default_mode} setting is set, so its dialect
+     * returns {@code union distinct}.
+     *
+     * <p>A default method, so that a dialect outside Mondrian that implements
+     * this interface keeps working.
+     *
+     * @return the SQL operator for a union without duplicate rows
+     */
+    default String getUnionDistinctOperator() {
+        return "union";
+    }
+
     /**
      * Returns true if this dialect allows an expression in the ORDER BY
      * clause of a UNION (or other set operation) query only if it occurs in
