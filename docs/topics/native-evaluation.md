@@ -329,11 +329,14 @@ evaluation:
 - **`SqlTupleReader#generateSelectForLevels` / `#makeLevelMembersSql`** — the
   context constraint is applied *before* the level SELECT columns so level
   tables are joined last (excluding `TopCountConstraint`, whose `SUM(...)`
-  ORDER BY expression must stay after the level columns); per-base-cube
+  ORDER BY expression must stay after the level columns, and
+  `FilterConstraint` on a dialect with `requiresHavingAlias`, whose HAVING
+  clause refers to the alias of a level column); per-base-cube
   SELECTs that produced no constraint for a virtual-cube UNION are skipped
   instead of emitted unconstrained, and if no SELECT is generated at all an
-  empty-tuple SQL is returned (`#sqlForEmptyTuple`). This prevents unrelated
+  empty-tuple SQL is returned (`#sqlForEmptyTuple`). The skip prevents unrelated
   base cubes of a virtual cube from flooding the UNION with unconstrained rows.
+  The two excluded constraints do not get it.
 - **`SqlContextConstraint#addedConstraint`** (fork field) records whether
   `addConstraint` actually added anything, which is what the SELECT-skipping
   logic above consults; `SqlConstraintUtils#addContextConstraint` was changed

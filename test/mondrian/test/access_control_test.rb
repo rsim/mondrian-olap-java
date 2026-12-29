@@ -1895,7 +1895,7 @@ describe "Access control" do
   it "should give a member builder for a substituting member reader" do
     # Run with native enabled, then with whatever properties are set for
     # this test run.
-    with_mondrian_properties(NATIVE_PROPERTIES) { check_bug_mondrian_436 }
+    with_properties(**NATIVE_PROPERTIES) { check_bug_mondrian_436 }
     check_bug_mondrian_436
   end
 
@@ -2148,7 +2148,7 @@ describe "Access control" do
   # invalid members.
   # Java: AccessControlTest#testBugMondrian722
   it "should ignore the grants with invalid members" do
-    with_mondrian_properties(IgnoreInvalidMembers: true) do
+    with_properties(IgnoreInvalidMembers: true) do
       olap = role_connection(<<~'XML', 'CTO')
         <Role name="CTO">
           <SchemaGrant access="none">
@@ -2950,7 +2950,7 @@ describe "Access control" do
 
     non_all_default_member = 'defaultMember="[Store2].[USA].[CA]"'
 
-    with_mondrian_properties(NATIVE_PROPERTIES) do
+    with_properties(**NATIVE_PROPERTIES) do
       ROLLUP_POLICY.values.each do |policy|
         [non_all_default_member, ""].each do |default_member|
           [true, false].each do |has_all|

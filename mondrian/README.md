@@ -15,7 +15,7 @@ Skip the integration tests by omitting `-DrunITs -P embedded-mysql,load-foodmart
 
 #### Run Isolate Integration Test
 ```
-mvn verify -DrunITs -Dit.test=NonEmptyTest.java -DfailIfNoTests=false -Djava.locale.providers=COMPAT,SPI
+mvn verify -DrunITs -Dit.test=FilterTest.java -DfailIfNoTests=false -Djava.locale.providers=COMPAT,SPI
 ```
 
 #### Alternate Foodmart

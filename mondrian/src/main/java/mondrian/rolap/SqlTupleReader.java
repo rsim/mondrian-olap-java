@@ -111,7 +111,6 @@ public class SqlTupleReader implements TupleReader {
    * does not manage to load any more members.
    */
   private int missedMemberCount;
-  private static final String UNION = "union";
   private int emptySets = 0;
   // allow hints by default
   private boolean allowHints = true;
@@ -1033,10 +1032,12 @@ public class SqlTupleReader implements TupleReader {
           selectString.append( prependString );
           selectString.append( pair.left );
           types = pair.right;
+          // PATCH: Use the union operator of the dialect.
+          final String union = unionQuery.getDialect().getUnionDistinctOperator();
           prependString =
             MondrianProperties.instance().GenerateFormattedSql.get()
-              ? Util.nl + UNION + Util.nl
-              : " " + UNION + " ";
+              ? Util.nl + union + Util.nl
+              : " " + union + " ";
         }
       } finally {
         // Restore the original measure member
@@ -1213,11 +1214,15 @@ public class SqlTupleReader implements TupleReader {
     // PATCH: Apply constraints first so that level tables are added last.
     // Exclude TopCountConstraint because it adds a SUM(...) expression to the SELECT list,
     // which must come after the level columns to preserve column ordering.
+    // Exclude FilterConstraint when the dialect requires a HAVING alias, because its
+    // HAVING clause refers to the alias of a level column, which must exist first.
     boolean prependConstraint = false;
     SqlContextConstraint sqlContextConstraint = constraint instanceof SqlContextConstraint ?
       (SqlContextConstraint) constraint : null;
     if (sqlContextConstraint != null && sqlContextConstraint.isJoinRequired()
-        && !(sqlContextConstraint instanceof RolapNativeTopCount.TopCountConstraint)) {
+        && !(sqlContextConstraint instanceof RolapNativeTopCount.TopCountConstraint)
+        && !(sqlContextConstraint instanceof RolapNativeFilter.FilterConstraint
+          && sqlQuery.getDialect().requiresHavingAlias())) {
       if(aggStar != null) {
         aggStar.getFactTable().addToFrom(sqlQuery, false, false);
         prependConstraint = true;

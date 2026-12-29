@@ -4,13 +4,11 @@
 # methods insert XML at the same places as TestContext#getSchema and
 # TestContext#createSubstitutingCube in the Java tests.
 module AccessControlHelper
-  FOODMART_SCHEMA = File.read(CATALOG_FILE)
-
   # FoodMart schema with parameter (shared dimension), cube, virtual cube,
   # named set, role and user-defined function definitions added.
   def foodmart_schema(parameter_defs: nil, cube_defs: nil, virtual_cube_defs: nil,
                       named_set_defs: nil, udf_defs: nil, role_defs: nil)
-    schema = FOODMART_SCHEMA
+    schema = SchemaHelper::FOODMART_SCHEMA
     schema = insert_before(schema, '<Dimension name="Store">', parameter_defs) if parameter_defs
     schema = insert_before(schema, '<Cube name="Sales" defaultMeasure="Unit Sales">', cube_defs) if cube_defs
     if virtual_cube_defs
@@ -47,16 +45,6 @@ module AccessControlHelper
   def close_access_control_connections
     @access_control_connections&.each(&:close)
     @access_control_connections = nil
-  end
-
-  # Sets Mondrian properties for the block, then restores the previous values.
-  def with_mondrian_properties(values)
-    properties = Java::mondrian.olap.MondrianProperties.instance
-    saved = values.keys.to_h { |name| [name, properties.send(name).get] }
-    values.each { |name, value| properties.send(name).set(value) }
-    yield
-  ensure
-    saved&.each { |name, value| properties.send(name).set(value) }
   end
 
   # Messages of an error and of all its causes, as TestContext#checkThrowable

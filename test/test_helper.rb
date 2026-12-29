@@ -8,11 +8,19 @@ require 'minitest/hooks/default'
 require 'pry'
 
 require_relative 'support/query_helper'
+require_relative 'support/mondrian_properties'
+require_relative 'support/schema_helper'
+require_relative 'support/native_registry_helper'
+require_relative 'support/sql_capture'
 
 Minitest::Reporters.use! Minitest::Reporters::DefaultReporter.new(color: true)
 
 class Minitest::Spec
   include QueryHelper
+  include MondrianPropertiesHelper
+  include SchemaHelper
+  include NativeRegistryHelper
+  include SqlCapture
 
   def assert_like(expected, actual, msg = nil)
     expected_normalized = expected.gsub(/>\s*\n\s*/, '> ').gsub(/\s+/, ' ').strip

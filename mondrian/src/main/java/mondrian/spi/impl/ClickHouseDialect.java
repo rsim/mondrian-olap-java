@@ -38,4 +38,10 @@ public class ClickHouseDialect extends JdbcDialectImpl {
     public boolean supportsMultiValueInExpr() {
       return true;
     }
+
+    @Override
+    public String getUnionDistinctOperator() {
+      // ClickHouse rejects a plain UNION unless union_default_mode is set.
+      return "union distinct";
+    }
 }

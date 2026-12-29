@@ -419,7 +419,9 @@ are marked "(fork PATCH)"; the catalog of those is
 - **Threading:** single-threaded per instance.
 - **Notes/gotchas (fork PATCH):** virtual-cube fixes — constraints are applied
   *before* level columns so level tables join last (except
-  `TopCountConstraint`); per-base-cube UNION branches that produced no
+  `TopCountConstraint`, and `FilterConstraint` on a dialect with
+  `requiresHavingAlias`, which also do not get the branch skip);
+  per-base-cube UNION branches that produced no
   constraint are skipped instead of emitted unconstrained; if no SELECT is
   generated at all, `#sqlForEmptyTuple` is returned.
 
